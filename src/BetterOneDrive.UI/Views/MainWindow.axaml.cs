@@ -161,6 +161,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnPathBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && ViewModel is { } viewModel && viewModel.NavigatePathCommand.CanExecute(null))
+        {
+            viewModel.NavigatePathCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
     private async void OnFileListDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (ViewModel is { SelectedItem: { } item } viewModel)

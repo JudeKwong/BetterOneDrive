@@ -3,7 +3,7 @@
 ## 1. 版本
 
 ```text
-版本：1.0.3
+版本：1.0.4
 阶段：正式版
 平台：Windows x64
 类型：单文件、自包含
@@ -12,8 +12,8 @@
 ## 2. 发布目录
 
 ```text
-releases/1.0.3/
-├─ BetterOneDrive-1.0.3-windows-x64-singlefile.exe
+releases/1.0.4/
+├─ BetterOneDrive-1.0.4-windows-x64-singlefile.exe
 ├─ THIRD-PARTY-NOTICES.md
 └─ licenses/
 ```
@@ -30,7 +30,7 @@ dotnet test tests\BetterOneDrive.Core.Tests\BetterOneDrive.Core.Tests.csproj -c 
 要求：
 
 - Release 构建 0 错误。
-- Core 单元测试 39/39 通过。
+- Core 单元测试 40/40 通过。
 - XAML 编译通过。
 - 原生文件列表在已登录会话下可加载。
 - 上传、下载、新建文件夹、重命名、删除接口路径与客户端单元测试通过。
@@ -46,7 +46,7 @@ dotnet test tests\BetterOneDrive.Core.Tests\BetterOneDrive.Core.Tests.csproj -c 
 
 ```powershell
 $env:TEMP\BetterOneDrive-build
-$env:TEMP\BetterOneDrive-publish\1.0.3
+$env:TEMP\BetterOneDrive-publish\1.0.4
 ```
 
 构建临时目录与发布目录分离；发布完成后清理临时目录。
@@ -62,24 +62,24 @@ dotnet publish src\BetterOneDrive.Desktop\BetterOneDrive.Desktop.csproj `
   -p:PublishTrimmed=false `
   -p:DebugType=embedded `
   -p:PublishDocumentationFiles=false `
-  -o "$env:TEMP\BetterOneDrive-publish\1.0.3"
+  -o "$env:TEMP\BetterOneDrive-publish\1.0.4"
 ```
 
 ## 6. 复制发布产物
 
 ```powershell
-New-Item -ItemType Directory -Path releases\1.0.3 -Force
+New-Item -ItemType Directory -Path releases\1.0.4 -Force
 Copy-Item `
-  "$env:TEMP\BetterOneDrive-publish\1.0.3\BetterOneDrive.Desktop.exe" `
-  "releases\1.0.3\BetterOneDrive-1.0.3-windows-x64-singlefile.exe" `
+  "$env:TEMP\BetterOneDrive-publish\1.0.4\BetterOneDrive.Desktop.exe" `
+  "releases\1.0.4\BetterOneDrive-1.0.4-windows-x64-singlefile.exe" `
   -Force
-Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.3 -Force
-Copy-Item licenses releases\1.0.3 -Recurse -Force
+Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.4 -Force
+Copy-Item licenses releases\1.0.4 -Recurse -Force
 ```
 
 ## 7. 发布清单核对
 
-- [ ] 目录名为 `releases/1.0.3/`。
+- [ ] 目录名为 `releases/1.0.4/`。
 - [ ] EXE 名称包含项目名、版本、平台和类型。
 - [ ] 没有 `session.web`、`session.cookies`、`WebView2/`、`*.log`、预览缓存。
 - [ ] 没有 `obj/`、`bin/`、源码或测试文件。
@@ -91,19 +91,19 @@ Copy-Item licenses releases\1.0.3 -Recurse -Force
 
 ```powershell
 Get-FileHash `
-  releases/1.0.3/BetterOneDrive-1.0.3-windows-x64-singlefile.exe `
+  releases/1.0.4/BetterOneDrive-1.0.4-windows-x64-singlefile.exe `
   -Algorithm SHA256
 ```
 
 本次本地交付记录：
 
 ```text
-文件：releases/1.0.3/BetterOneDrive-1.0.3-windows-x64-singlefile.exe
-大小：45,832,099 字节（约 43.71 MiB）
-SHA256：E3E92A3DFBF6DC9B259B8C03294C3171736310AFE24655FB36593AEA409AA22B
+文件：releases/1.0.4/BetterOneDrive-1.0.4-windows-x64-singlefile.exe
+大小：45,835,129 字节（约 43.71 MiB）
+SHA256：73340B1322F07AC10889564DF6EECD39D13ED781EF8AAD6F3E3137DA741DD9BF
 构建：Release / win-x64 / self-contained / single-file
-ProductVersion：1.0.3
-验证：Release 构建 0 错误、0 警告；Core 单元测试 39/39 通过；主窗口启动、缓存目录回退和新界面初始化已验证
+ProductVersion：1.0.4
+验证：Release 构建 0 错误、0 警告；Core 单元测试 40/40 通过；主窗口启动、缓存目录回退和新界面初始化已验证
 未验证：所有账户类型与视频编码的人工交互冒烟测试
 ```
 
@@ -112,7 +112,7 @@ ProductVersion：1.0.3
 确认发布文件已复制后，只清理本次构建的临时目录：
 
 ```powershell
-Remove-Item "$env:TEMP\BetterOneDrive-publish\1.0.3" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:TEMP\BetterOneDrive-publish\1.0.4" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
@@ -126,7 +126,7 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 
 - Beta / 迭代版本：**不上传远端**。
 - 正式版本：才上传完整的多平台、多类型资产。
-- 当前 1.0.3 正式版发布到 GitHub Releases。
+- 当前 1.0.4 正式版发布到 GitHub Releases。
 - 官网部署到 Cloudflare Workers 静态站点：https://betteronedrive.JudeKwong.com/
 
 ## 11. 版本记录
@@ -147,3 +147,4 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 | 1.0.1 | 2026-12-06 | Windows x64 | 统一圆角按钮、右键菜单、菜单项和下拉菜单样式；官网下载入口统一跳转 GitHub Releases |
 | 1.0.2 | 2026-12-06 | Windows x64 | 基于 ScreenBench Relaydesk 规范重设计主界面、主题 tokens、导航、卡片和设置/分享/版本/同步/用户详情窗口 |
 | 1.0.3 | 2026-12-06 | Windows x64 | 关闭窗口到系统托盘默认改为关闭；已有用户手动设置保持不变 |
+| 1.0.4 | 2026-12-06 | Windows x64 | 目录预加载改为 8 路并发和两层预热，默认 64、最高 128；恢复顶部可编辑文件夹路径栏 |

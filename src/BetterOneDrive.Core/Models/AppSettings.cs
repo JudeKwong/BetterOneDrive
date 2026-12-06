@@ -18,7 +18,7 @@ public sealed class AppSettings
 
     public bool DirectoryPreloadEnabled { get; set; } = true;
 
-    public int PreloadFolderCount { get; set; } = 12;
+    public int PreloadFolderCount { get; set; } = 64;
 
     public string DefaultDownloadDirectory { get; set; } = string.Empty;
 

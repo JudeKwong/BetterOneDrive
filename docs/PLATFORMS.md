@@ -4,7 +4,7 @@
 
 | 平台 | 状态 | 文件管理方式 |
 | --- | --- | --- |
-| Windows x64 | ✅ 1.0.3 | WebView2 登录 + 原生 Avalonia 文件管理器 |
+| Windows x64 | ✅ 1.0.4 | WebView2 登录 + 原生 Avalonia 文件管理器 |
 | macOS | 🧩 预留 | 计划 WKWebView 登录 + 原生 UI |
 | Android | 🧩 预留 | 计划 Android WebView 登录 + 原生 UI |
 

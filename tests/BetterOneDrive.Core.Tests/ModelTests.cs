@@ -33,6 +33,7 @@ public sealed class ModelTests
         var settings = new AppSettings();
 
         Assert.False(settings.CloseToTray);
+        Assert.Equal(64, settings.PreloadFolderCount);
     }
     [Fact]
     public void TokenSet_ExpiresWithinTwoMinuteBuffer()

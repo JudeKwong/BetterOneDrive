@@ -69,7 +69,7 @@ internal sealed class SettingsWindow : Window
         _theme = new ComboBox { ItemsSource = new[] { "深色", "浅色" }, SelectedIndex = string.Equals(settings.Theme, "Light", StringComparison.OrdinalIgnoreCase) ? 1 : 0, Width = 180 };
         _viewMode = new ComboBox { ItemsSource = new[] { "列表", "缩略图网格" }, SelectedIndex = string.Equals(settings.ViewMode, "grid", StringComparison.OrdinalIgnoreCase) ? 1 : 0, Width = 180 };
         _preloadEnabled = new CheckBox { Content = "启用目录后台预加载", IsChecked = settings.DirectoryPreloadEnabled };
-        _preloadCount = new ComboBox { ItemsSource = new[] { 6, 12, 24 }, SelectedItem = NormalizePreload(settings.PreloadFolderCount), Width = 120 };
+        _preloadCount = new ComboBox { ItemsSource = new[] { 12, 24, 48, 64, 96, 128 }, SelectedItem = NormalizePreload(settings.PreloadFolderCount), Width = 140 };
         _closeToTray = new CheckBox { Content = "关闭主窗口时最小化到系统托盘", IsChecked = settings.CloseToTray };
         _startWithWindows = new CheckBox { Content = "登录 Windows 后自动启动 BetterOneDrive", IsChecked = settings.StartWithWindows };
         _notifications = new CheckBox { Content = "显示传输和同步完成通知", IsChecked = settings.ShowTransferNotifications };
@@ -84,9 +84,9 @@ internal sealed class SettingsWindow : Window
             Gap(18),
             _preloadEnabled,
             Gap(8),
-            Label("预加载子文件夹数量"),
+            Label("预加载子文件夹数量（最多 128）"),
             _preloadCount,
-            Note("预加载在后台执行，数量越大首次打开目录越快，但会占用更多内存和网络请求。"),
+            Note("预加载使用 8 路并发，并预热两层子文件夹。数量越大目录切换越快，但会增加网络请求和内存占用。"),
             Gap(18),
             _closeToTray,
             _startWithWindows,
@@ -554,7 +554,7 @@ internal sealed class SettingsWindow : Window
             directoryCommand?.SetValue(string.Empty, "\"" + executable + "\" --upload \"%1\"");
         }
     }
-    private static int NormalizePreload(object? value) => value is int number ? Math.Clamp(number, 0, 24) : 12;
+    private static int NormalizePreload(object? value) => value is int number ? Math.Clamp(number, 0, 128) : 64;
 
     private static int NormalizeChoice(int value, int[] choices, int fallback)
     {

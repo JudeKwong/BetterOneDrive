@@ -69,12 +69,13 @@ public sealed class MainWindowViewModel : ObservableObject
     private string _currentSectionKey = FilesSection;
     private string _currentSectionTitle = "我的文件";
     private string _currentFolderPath = string.Empty;
+    private string _pathInput = string.Empty;
     private string _accountName = "OneDrive";
     private long _quotaUsed;
     private long _quotaTotal;
     private DriveItemViewModel? _selectedItem;
     private readonly ConcurrentDictionary<string, IReadOnlyList<DriveItem>> _folderCache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly SemaphoreSlim _prefetchGate = new(3, 3);
+    private readonly SemaphoreSlim _prefetchGate = new(8, 8);
     private readonly List<(string Id, string Name)> _clipboardItems = [];
     private readonly List<DriveItemViewModel> _selectedItems = [];
     private readonly Stack<string> _backHistory = [];
@@ -142,6 +143,7 @@ public sealed class MainWindowViewModel : ObservableObject
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
         UploadCommand = new AsyncRelayCommand(UploadAsync);
         NewFolderCommand = new AsyncRelayCommand(NewFolderAsync);
+        NavigatePathCommand = new AsyncRelayCommand(NavigatePathAsync);
         GoUpCommand = new AsyncRelayCommand(GoUpAsync);
         PreviewItemCommand = new AsyncRelayCommand<DriveItemViewModel>(PreviewItemAsync);
         OpenSettingsCommand = new AsyncRelayCommand(OpenSettingsAsync);
@@ -213,6 +215,7 @@ public sealed class MainWindowViewModel : ObservableObject
     public AsyncRelayCommand RefreshCommand { get; }
     public AsyncRelayCommand UploadCommand { get; }
     public AsyncRelayCommand NewFolderCommand { get; }
+    public AsyncRelayCommand NavigatePathCommand { get; }
     public AsyncRelayCommand GoUpCommand { get; }
     public AsyncRelayCommand<DriveItemViewModel> PreviewItemCommand { get; }
     public AsyncRelayCommand OpenSettingsCommand { get; }
@@ -405,12 +408,18 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             if (SetProperty(ref _currentFolderPath, value))
             {
+                PathInput = CurrentFolderPath;
                 OnPropertyChanged(nameof(CanGoUp));
                 OnPropertyChanged(nameof(CurrentLocationText));
             }
         }
     }
 
+    public string PathInput
+    {
+        get => _pathInput;
+        set => SetProperty(ref _pathInput, value);
+    }
     public string CurrentLocationText =>
         _currentSectionKey == FilesSection
             ? string.IsNullOrWhiteSpace(CurrentFolderPath)
@@ -660,6 +669,11 @@ public async Task InitializeAsync()
         try
         {
             _settings = await _settingsStore.LoadAsync();
+            if (_settings.PreloadFolderCount < 24)
+            {
+                _settings.PreloadFolderCount = 64;
+            }
+
             IsDarkTheme = !string.Equals(_settings.Theme, "Light", StringComparison.OrdinalIgnoreCase);
             IsGridView = string.Equals(_settings.ViewMode, "grid", StringComparison.OrdinalIgnoreCase);
             _client.BandwidthLimitKBps = Math.Max(0, _settings.BandwidthLimitKBps);
@@ -1118,6 +1132,12 @@ public async Task InitializeAsync()
         OnPropertyChanged(nameof(CanGoForward));
     }
 
+    private async Task NavigatePathAsync()
+    {
+        var path = OneDriveWebPaths.Normalize(PathInput);
+        PathInput = path;
+        await NavigateToAsync(path);
+    }
     private async Task GoToPathAsync()
     {
         var path = await _dialogs.PromptTextAsync(
@@ -2945,9 +2965,17 @@ public async Task InitializeAsync()
     }
     private void QueueDirectoryPrefetch(IReadOnlyList<DriveItem> items, string parentPath)
     {
-        if (!_settings.DirectoryPreloadEnabled) return;
-        var count = Math.Clamp(_settings.PreloadFolderCount, 0, 24);
-        if (count == 0) return;
+        if (!_settings.DirectoryPreloadEnabled)
+        {
+            return;
+        }
+
+        var count = Math.Clamp(_settings.PreloadFolderCount, 0, 128);
+        if (count == 0)
+        {
+            return;
+        }
+
         var folders = items.Where(item => item.IsFolder).Take(count).ToList();
         if (folders.Count == 0)
         {
@@ -2956,33 +2984,67 @@ public async Task InitializeAsync()
 
         _ = Task.Run(async () =>
         {
-            foreach (var folder in folders)
-            {
-                if (!IsSignedIn) return;
-                var folderPath = OneDriveWebPaths.Combine(parentPath, folder.Name);
-                var key = "files:" + folderPath;
-                if (_folderCache.ContainsKey(key)) continue;
+            var firstLevel = await Task.WhenAll(
+                folders.Select(folder => PrefetchFolderAsync(
+                    OneDriveWebPaths.Combine(parentPath, folder.Name)))).ConfigureAwait(false);
 
-                await _prefetchGate.WaitAsync().ConfigureAwait(false);
-                try
-                {
-                    if (!_folderCache.ContainsKey(key))
-                    {
-                        var children = await _client.GetChildrenAsync(folderPath).ConfigureAwait(false);
-                        _folderCache[key] = children;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    AppLog.Info($"Prefetch failed for '{folder.Name}': {ex.GetType().Name}");
-                }
-                finally
-                {
-                    _prefetchGate.Release();
-                }
+            if (!IsSignedIn)
+            {
+                return;
             }
+
+            var secondLevelBudget = Math.Clamp(count, 24, 64);
+            var secondLevelFolders = firstLevel
+                .Where(result => result is not null)
+                .SelectMany(result => result!.Items
+                    .Where(item => item.IsFolder)
+                    .Select(item => OneDriveWebPaths.Combine(result.Path, item.Name)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(secondLevelBudget)
+                .ToList();
+
+            await Task.WhenAll(
+                secondLevelFolders.Select(PrefetchFolderAsync)).ConfigureAwait(false);
         });
     }
+
+    private async Task<PrefetchResult?> PrefetchFolderAsync(string folderPath)
+    {
+        if (!IsSignedIn)
+        {
+            return null;
+        }
+
+        var key = "files:" + folderPath;
+        if (_folderCache.TryGetValue(key, out var cached))
+        {
+            return new PrefetchResult(folderPath, cached);
+        }
+
+        await _prefetchGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_folderCache.TryGetValue(key, out cached))
+            {
+                return new PrefetchResult(folderPath, cached);
+            }
+
+            var children = await _client.GetChildrenAsync(folderPath).ConfigureAwait(false);
+            _folderCache[key] = children;
+            return new PrefetchResult(folderPath, children);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Info($"Prefetch failed for '{folderPath}': {ex.GetType().Name}");
+            return null;
+        }
+        finally
+        {
+            _prefetchGate.Release();
+        }
+    }
+
+    private sealed record PrefetchResult(string Path, IReadOnlyList<DriveItem> Items);
     private async Task SearchGlobalAsync()
     {
         var query = SearchText.Trim();

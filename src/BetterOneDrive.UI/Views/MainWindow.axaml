@@ -268,6 +268,68 @@
               </Button>
             </StackPanel>          </Grid>
         </Border>
+        <!-- Path and selection toolbar -->
+        <Border Grid.Row="1" Background="{DynamicResource AppBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,0,1" Padding="22,8">
+          <Grid RowDefinitions="Auto,Auto">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+              <Button Classes="icon" Command="{Binding GoUpCommand}" IsEnabled="{Binding CanGoUp}" ToolTip.Tip="上一级">
+                <Path Data="{StaticResource IconBack}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7"
+                      Width="14" Height="14" Stretch="Uniform" />
+              </Button>
+              <Button Grid.Column="1" Classes="icon" Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="后退 (Alt+Left)">
+                <TextBlock Text="←" FontSize="15" />
+              </Button>
+              <Button Grid.Column="2" Classes="icon" Command="{Binding GoForwardCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="前进 (Alt+Right)">
+                <TextBlock Text="→" FontSize="15" />
+              </Button>
+
+              <ItemsControl Grid.Column="3" ItemsSource="{Binding Breadcrumbs}" Margin="10,0" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                      <Button Classes="crumb" Content="{Binding Name}" Tag="{Binding Path}" Click="OnBreadcrumbClick"
+                              IsEnabled="{Binding !IsLast}" />
+                      <TextBlock Text="/" Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
+                                 VerticalAlignment="Center" Margin="1,0" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Border Grid.Column="4" Background="{DynamicResource SurfaceAltBrush}" CornerRadius="12"
+                      Padding="10,4" MinWidth="240" MaxWidth="360">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Path Data="{StaticResource IconFolderPlus}" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                        Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" x:Name="PathBox" Classes="searchInput" Text="{Binding PathInput, Mode=TwoWay}"
+                           Watermark="输入文件夹路径，Enter 跳转" Margin="8,0,6,0" VerticalAlignment="Center"
+                           KeyDown="OnPathBoxKeyDown" />
+                  <Button Grid.Column="2" Classes="link" Content="转到" Command="{Binding NavigatePathCommand}" />
+                </Grid>
+              </Border>
+            </Grid>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,7,0,0" IsVisible="{Binding HasSelection}">
+              <TextBlock Text="{Binding SelectionSummary}" Classes="caption" VerticalAlignment="Center" Margin="0,0,4,0" />
+              <Button Classes="primary" Content="预览" Command="{Binding PreviewItemCommand}"
+                      CommandParameter="{Binding SelectedItem}" IsVisible="{Binding IsFileSelected}" />
+              <Button Classes="secondary" Content="下载" Command="{Binding BatchDownloadCommand}" />
+              <Button Classes="secondary" Content="分享" Command="{Binding ShowSharingCommand}" />
+              <Button Classes="secondary" Content="删除" Command="{Binding BatchDeleteCommand}" IsVisible="{Binding CanModifySelected}" />
+              <Button Classes="secondary" Content="恢复" Command="{Binding RestoreRecycleItemCommand}"
+                      CommandParameter="{Binding SelectedItem}" IsVisible="{Binding IsRecycleView}" />
+              <Button Classes="secondary" Content="永久删除" Command="{Binding DeletePermanentlyCommand}"
+                      CommandParameter="{Binding SelectedItem}" IsVisible="{Binding IsRecycleView}" />
+              <Button Classes="secondary" Content="清空回收站" Command="{Binding EmptyRecycleBinCommand}" IsVisible="{Binding IsRecycleView}" />
+            </StackPanel>
+          </Grid>
+        </Border>
         <!-- File list -->
         <Grid Grid.Row="2" Margin="22,16,22,0" RowDefinitions="Auto,Auto,*" IsVisible="{Binding IsFilesView}">
           <Grid ColumnDefinitions="44,*,160,100,120" Margin="12,0,12,8" IsVisible="{Binding IsListView}">
