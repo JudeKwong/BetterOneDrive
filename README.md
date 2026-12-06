@@ -4,13 +4,15 @@
 
 > 第三方 Microsoft OneDrive 客户端（非官方），默认深色模式。当前交付 **Windows x64**，代码结构为 macOS 与 Android 预留。
 
-当前版本：**1.0.1**（正式版）。
+当前版本：**1.0.2**（正式版）。
+
+> UI 设计参考：[ScreenBench](https://screenbench.dev/) 的 Relaydesk 桌面工作台规范（MIT）。
 
 - 官网：[betteronedrive.JudeKwong.com](https://betteronedrive.JudeKwong.com/)
 - 下载：[GitHub Releases](https://github.com/JudeKwong/BetterOneDrive/releases/latest)
 - 源代码：[GitHub 仓库](https://github.com/JudeKwong/BetterOneDrive)
 
-> **1.0.1 状态**
+> **1.0.2 状态**
 >
 > 登录仍是 **浏览器 Cookie 登录**：内嵌 Microsoft Edge WebView2 只负责 Microsoft 官方登录页和必要时的会话刷新。
 > 登录完成后，BetterOneDrive 使用 **原生 Avalonia 文件管理器**读写 OneDrive，不把 OneDrive 网页作为主文件界面。
@@ -53,7 +55,7 @@
 
 ## 功能说明
 
-| 功能 | 1.0.1 |
+| 功能 | 1.0.2 |
 | --- | --- |
 | 浏览文件夹 / 面包屑 / 前进后退 | ✅ |
 | 当前目录筛选 / 全局搜索 | ✅ |
@@ -115,7 +117,7 @@ dotnet publish src\BetterOneDrive.Desktop\BetterOneDrive.Desktop.csproj `
   -p:PublishTrimmed=false `
   -p:DebugType=embedded `
   -p:PublishDocumentationFiles=false `
-  -o "$env:TEMP\BetterOneDrive-publish\1.0.1"
+  -o "$env:TEMP\BetterOneDrive-publish\1.0.2"
 ```
 
 发布目录、命名、清理和校验步骤见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
@@ -138,7 +140,7 @@ BetterOneDrive/
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Windows x64 | ✅ 1.0.1 | 单文件自包含；WebView2 登录；原生文件管理 |
+| Windows x64 | ✅ 1.0.2 | 单文件自包含；WebView2 登录；原生文件管理 |
 | macOS | 🧩 预留 | 复用 Core/UI；需 WKWebView、Keychain 与签名公证 |
 | Android | 🧩 预留 | 复用 Core/UI；需 Android WebView、Keystore 与移动端打包 |
 
@@ -160,4 +162,4 @@ BetterOneDrive 是第三方客户端，**不隶属于 Microsoft**，也未获得
 
 ## 版本
 
-当前版本：`1.0.1`（正式版）。
+当前版本：`1.0.2`（正式版）。

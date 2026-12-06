@@ -31,7 +31,7 @@ internal sealed class VersionHistoryWindow : Window
         MinWidth = 520;
         MinHeight = 400;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         _list = new ListBox { ItemsSource = _versions };
         _list.ItemTemplate = new FuncDataTemplate<VersionRow>((row, _) =>
@@ -40,11 +40,11 @@ internal sealed class VersionHistoryWindow : Window
                 Margin = new Thickness(8, 7),
                 Children =
                 {
-                    new TextBlock { Text = row.ModifiedText, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
-                    new TextBlock { Text = row.Detail, FontSize = 11.5, Foreground = Brush("#8FA0B8"), TextWrapping = TextWrapping.Wrap }
+                    new TextBlock { Text = row.ModifiedText, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                    new TextBlock { Text = row.Detail, FontSize = 11.5, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap }
                 }
             }, true);
-        _status = new TextBlock { Text = "正在读取版本…", FontSize = 12, Foreground = Brush("#8FA0B8"), TextWrapping = TextWrapping.Wrap };
+        _status = new TextBlock { Text = "正在读取版本…", FontSize = 12, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap };
         var restore = new Button { Content = "恢复所选版本", Padding = new Thickness(14, 7) };
         restore.Click += async (_, _) => await RestoreAsync();
         var refresh = new Button { Content = "刷新", Padding = new Thickness(14, 7) };
@@ -65,8 +65,8 @@ internal sealed class VersionHistoryWindow : Window
         {
             Children =
             {
-                new TextBlock { Text = "版本历史", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
-                new TextBlock { Text = itemName, FontSize = 12, Foreground = Brush("#8FA0B8"), Margin = new Thickness(0, 5, 0, 0) }
+                new TextBlock { Text = "版本历史", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                new TextBlock { Text = itemName, FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 5, 0, 0) }
             }
         };
         root.Children.Add(header);

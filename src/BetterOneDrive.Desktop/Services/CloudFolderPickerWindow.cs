@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Controls.Templates;
 using BetterOneDrive.Core.Models;
 using BetterOneDrive.Core.Web;
 using BetterOneDrive.UI.Services;
@@ -29,13 +30,32 @@ internal sealed class CloudFolderPickerWindow : Window
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        Background = new SolidColorBrush(Color.Parse("#10151D"));
+        Background = UiTheme.Background;
 
-        var title = new TextBlock { Text = "选择上传目标文件夹", FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White };
-        _path = new TextBlock { Text = string.IsNullOrEmpty(_currentPath) ? "我的文件" : "我的文件 / " + _currentPath.Replace('/', ' '), FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#9FB0C7")), Margin = new Thickness(0, 5, 0, 0) };
-        _folders = new ListBox { Margin = new Thickness(0, 14, 0, 8) };
+        var title = new TextBlock { Text = "选择上传目标文件夹", FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text };
+        _path = new TextBlock { Text = string.IsNullOrEmpty(_currentPath) ? "我的文件" : "我的文件 / " + _currentPath.Replace('/', ' '), FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 5, 0, 0) };
+        _folders = new ListBox { Margin = new Thickness(0, 14, 0, 8), Background = UiTheme.Surface };
+        _folders.ItemTemplate = new FuncDataTemplate<DriveItem>((item, _) => new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Margin = new Thickness(10, 8),
+            Children =
+            {
+                new TextBlock { Text = "▰", Foreground = UiTheme.Warning, FontSize = 14, VerticalAlignment = VerticalAlignment.Center },
+                new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock { Text = item.Name, Foreground = UiTheme.Text, FontSize = 13, FontWeight = FontWeight.SemiBold },
+                        new TextBlock { Text = $"{item.Folder?.ChildCount ?? 0} 个子项目", Foreground = UiTheme.Muted, FontSize = 10.5 }
+                    }
+                }
+            }
+        }, true);
         _folders.DoubleTapped += async (_, _) => await OpenSelectedAsync();
-        _status = new TextBlock { Text = "正在加载文件夹…", FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#9FB0C7")) };
+        _status = new TextBlock { Text = "正在加载文件夹…", FontSize = 11, Foreground = UiTheme.Muted };
 
         var up = new Button { Content = "↑ 上一级" };
         up.Click += async (_, _) => await NavigateAsync(OneDriveWebPaths.Parent(_currentPath));

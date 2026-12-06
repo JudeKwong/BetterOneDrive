@@ -6,7 +6,7 @@ public sealed class AppSettings
 
     public string Tenant { get; set; } = "common";
 
-    public string Theme { get; set; } = "Dark";
+    public string Theme { get; set; } = "Light";
 
     public string LastSection { get; set; } = "files";
 

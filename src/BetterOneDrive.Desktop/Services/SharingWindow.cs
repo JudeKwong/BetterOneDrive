@@ -36,7 +36,7 @@ internal sealed class SharingWindow : Window
         MinWidth = 560;
         MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         _expiration = new ComboBox
         {
@@ -53,7 +53,7 @@ internal sealed class SharingWindow : Window
         var refresh = Button("刷新", async () => await LoadAsync());
 
         var actions = new WrapPanel { Orientation = Orientation.Horizontal, ItemWidth = 150 };
-        actions.Children.Add(new TextBlock { Text = "有效期", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 6, 0), Foreground = Brush("#8FA0B8") });
+        actions.Children.Add(new TextBlock { Text = "有效期", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 6, 0), Foreground = UiTheme.Muted });
         actions.Children.Add(_expiration);
         actions.Children.Add(_password);
         actions.Children.Add(createView);
@@ -70,8 +70,8 @@ internal sealed class SharingWindow : Window
                 Margin = new Thickness(8, 7),
                 Children =
                 {
-                    new TextBlock { Text = row.Title, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
-                    new TextBlock { Text = row.Detail, FontSize = 11.5, Foreground = Brush("#8FA0B8"), TextWrapping = TextWrapping.Wrap }
+                    new TextBlock { Text = row.Title, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                    new TextBlock { Text = row.Detail, FontSize = 11.5, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap }
                 }
             }, true);
 
@@ -79,7 +79,7 @@ internal sealed class SharingWindow : Window
         {
             Text = "正在读取分享权限…",
             FontSize = 12,
-            Foreground = Brush("#8FA0B8"),
+            Foreground = UiTheme.Muted,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 10, 0, 0)
         };
@@ -94,12 +94,12 @@ internal sealed class SharingWindow : Window
                 {
                     Children =
                     {
-                        new TextBlock { Text = "分享管理", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
-                        new TextBlock { Text = itemName, FontSize = 12, Foreground = Brush("#8FA0B8"), Margin = new Thickness(0, 5, 0, 0) }
+                        new TextBlock { Text = "分享管理", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                        new TextBlock { Text = itemName, FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 5, 0, 0) }
                     }
                 },
                 Place(actions, 1),
-                Place(new TextBlock { Text = "当前权限", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 18, 0, 0) }, 2),
+                Place(new TextBlock { Text = "当前权限", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(0, 18, 0, 0) }, 2),
                 Place(_permissionList, 3),
                 Place(_status, 4)
             }

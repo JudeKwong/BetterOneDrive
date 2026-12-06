@@ -25,7 +25,7 @@
   <Grid>
     <!-- ============================ SIGNED OUT / LOGIN ============================ -->
     <Grid IsVisible="{Binding IsSignedOut}" ColumnDefinitions="1.05*,0.95*">
-      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" ClipToBounds="True">
+      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,1,0" ClipToBounds="True">
         <Grid>
           <Border Width="420" Height="420" CornerRadius="210" Background="#0CFFFFFF"
                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-160,-150,0" />
@@ -36,40 +36,40 @@
             <StackPanel Orientation="Horizontal" Spacing="12">
               <Image Source="avares://BetterOneDrive.UI/Assets/Logo.png" Width="44" Height="44" />
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="BetterOneDrive" Foreground="#FFFFFF" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="BetterOneDrive" Foreground="{DynamicResource SidebarTextBrush}" FontSize="20" FontWeight="SemiBold" />
                 <TextBlock Text="原生 OneDrive 文件管理器" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="11" />
               </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Row="1" VerticalAlignment="Center" MaxWidth="480" HorizontalAlignment="Left">
               <TextBlock Text="用 Microsoft 账户&#x0a;登录你的 OneDrive"
-                         Foreground="#FFFFFF" FontSize="36" FontWeight="SemiBold" LineHeight="46" />
+                         Foreground="{DynamicResource SidebarTextBrush}" FontSize="36" FontWeight="SemiBold" LineHeight="46" />
               <TextBlock Margin="0,18,0,0" MaxWidth="440" TextWrapping="Wrap"
                          Text="登录由 Microsoft Edge WebView2 承载；登录完成后，文件浏览、上传、下载、重命名和删除都在 BetterOneDrive 的原生界面中完成。"
                          Foreground="{DynamicResource SidebarTextBrush}" FontSize="14" LineHeight="22" />
 
               <StackPanel Margin="0,32,0,0" Spacing="14">
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
-                    <Path Data="{StaticResource IconCheck}" Stroke="#FFFFFF" StrokeThickness="1.8" Width="15" Height="15" Stretch="Uniform" />
+                  <Border Width="30" Height="30" CornerRadius="10" Background="{DynamicResource SidebarCardBrush}">
+                    <Path Data="{StaticResource IconCheck}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8" Width="15" Height="15" Stretch="Uniform" />
                   </Border>
                   <TextBlock Text="不需要应用程序 ID、租户或 Entra 注册" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
-                    <Path Data="{StaticResource IconCloud}" Fill="#FFFFFF" Width="16" Height="16" Stretch="Uniform" />
+                  <Border Width="30" Height="30" CornerRadius="10" Background="{DynamicResource SidebarCardBrush}">
+                    <Path Data="{StaticResource IconCloud}" Fill="{DynamicResource AccentBrush}" Width="16" Height="16" Stretch="Uniform" />
                   </Border>
                   <TextBlock Text="原生文件列表，不是 OneDrive 网页套壳" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
-                    <Path Data="{StaticResource IconInfo}" Stroke="#FFFFFF" StrokeThickness="1.6" Width="15" Height="15" Stretch="Uniform" />
+                  <Border Width="30" Height="30" CornerRadius="10" Background="{DynamicResource SidebarCardBrush}">
+                    <Path Data="{StaticResource IconInfo}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" Width="15" Height="15" Stretch="Uniform" />
                   </Border>
                   <TextBlock Text="网页令牌使用 Windows DPAPI 加密保存在本机" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
-                    <Path Data="{StaticResource IconFolderPlus}" Stroke="#FFFFFF" StrokeThickness="1.6" Width="15" Height="15" Stretch="Uniform" />
+                  <Border Width="30" Height="30" CornerRadius="10" Background="{DynamicResource SidebarCardBrush}">
+                    <Path Data="{StaticResource IconFolderPlus}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.6" Width="15" Height="15" Stretch="Uniform" />
                   </Border>
                   <TextBlock Text="支持多文件上传、下载、新建文件夹、重命名和删除" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
                 </StackPanel>
@@ -136,12 +136,12 @@
     <!-- ============================ SIGNED IN / NATIVE FILE MANAGER ============================ -->
     <Grid IsVisible="{Binding IsSignedIn}" ColumnDefinitions="252,*">
       <!-- Sidebar -->
-      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" ClipToBounds="True">
+      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,1,0" ClipToBounds="True">
         <Grid Margin="18,24,18,20" RowDefinitions="Auto,*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="11">
             <Image Source="avares://BetterOneDrive.UI/Assets/Logo.png" Width="38" Height="38" />
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="BetterOneDrive" Foreground="#FFFFFF" FontSize="16" FontWeight="SemiBold" />
+              <TextBlock Text="BetterOneDrive" Foreground="{DynamicResource SidebarTextBrush}" FontSize="16" FontWeight="SemiBold" />
               <TextBlock Text="原生文件管理" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="10.5" />
             </StackPanel>
           </StackPanel>
@@ -175,7 +175,7 @@
                       ToolTip.Tip="查看存储空间详情">
                 <StackPanel Spacing="8">
                   <TextBlock Text="存储空间" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="11" />
-                  <TextBlock Text="{Binding QuotaText}" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding QuotaText}" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13" FontWeight="SemiBold" />
                   <ProgressBar Value="{Binding QuotaPercent}" Height="5" />
                 </StackPanel>
               </Button>
@@ -194,7 +194,7 @@
                                FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                   </Border>
                   <StackPanel Grid.Column="1" Spacing="3" Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding AccountName}" Foreground="#FFFFFF" FontSize="13"
+                    <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13"
                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="用户详情" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="10.5" />
                   </StackPanel>

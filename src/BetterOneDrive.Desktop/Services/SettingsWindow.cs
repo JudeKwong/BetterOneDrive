@@ -64,7 +64,7 @@ internal sealed class SettingsWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         CanResize = true;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         _theme = new ComboBox { ItemsSource = new[] { "深色", "浅色" }, SelectedIndex = string.Equals(settings.Theme, "Light", StringComparison.OrdinalIgnoreCase) ? 1 : 0, Width = 180 };
         _viewMode = new ComboBox { ItemsSource = new[] { "列表", "缩略图网格" }, SelectedIndex = string.Equals(settings.ViewMode, "grid", StringComparison.OrdinalIgnoreCase) ? 1 : 0, Width = 180 };
@@ -153,8 +153,8 @@ internal sealed class SettingsWindow : Window
             IsReadOnly = true,
             Margin = new Thickness(0, 6, 0, 0)
         };
-        _sizeText = new TextBlock { Text = "正在统计缓存…", FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 16, 0, 0) };
-        _statusText = new TextBlock { Text = string.Empty, FontSize = 11.5, Foreground = Brush("#8FA0B8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
+        _sizeText = new TextBlock { Text = "正在统计缓存…", FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(0, 16, 0, 0) };
+        _statusText = new TextBlock { Text = string.Empty, FontSize = 11.5, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
         _offlinePath = new TextBox
         {
             Text = settings.OfflineDirectory,
@@ -206,7 +206,7 @@ internal sealed class SettingsWindow : Window
         {
             Text = string.Empty,
             FontSize = 11.5,
-            Foreground = Brush("#8FA0B8"),
+            Foreground = UiTheme.Muted,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 10, 0, 0)
         };
@@ -262,8 +262,8 @@ internal sealed class SettingsWindow : Window
         };
         var sidebar = new Border
         {
-            Background = Brush("#18202B"),
-            BorderBrush = Brush("#27313F"),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 0, 1, 0),
             Child = menu
         };
@@ -289,7 +289,7 @@ internal sealed class SettingsWindow : Window
     private static Grid BuildPanel(string title, IReadOnlyList<Control> children)
     {
         var panel = new StackPanel { Spacing = 0 };
-        panel.Children.Add(new TextBlock { Text = title, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 18) });
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(0, 0, 0, 18) });
         foreach (var child in children)
         {
             panel.Children.Add(child);
@@ -298,8 +298,8 @@ internal sealed class SettingsWindow : Window
         return new Grid { Children = { new ScrollViewer { Content = panel } } };
     }
 
-    private static TextBlock Label(string text) => new() { Text = text, FontSize = 12, Foreground = Brush("#8FA0B8"), Margin = new Thickness(0, 4, 0, 4) };
-    private static TextBlock Note(string text) => new() { Text = text, FontSize = 11.5, Foreground = Brush("#8FA0B8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 16, 0, 0), LineHeight = 18 };
+    private static TextBlock Label(string text) => new() { Text = text, FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 4, 0, 4) };
+    private static TextBlock Note(string text) => new() { Text = text, FontSize = 11.5, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 16, 0, 0), LineHeight = 18 };
     private static Control Gap(double height) => new Border { Height = height };
     private static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
 

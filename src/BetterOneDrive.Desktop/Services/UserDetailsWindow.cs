@@ -18,7 +18,7 @@ internal sealed class UserDetailsWindow : Window
         CanResize = true;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         var initial = string.IsNullOrWhiteSpace(accountName) ? "O" : accountName.Trim()[..1].ToUpperInvariant();
         var avatar = new Border
@@ -27,8 +27,8 @@ internal sealed class UserDetailsWindow : Window
             Height = 82,
             CornerRadius = new CornerRadius(41),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Background = Brush("#2564CF"),
-            BorderBrush = Brush("#4D8DE8"),
+            Background = UiTheme.Accent,
+            BorderBrush = UiTheme.AccentHover,
             BorderThickness = new Thickness(2),
             Child = new TextBlock
             {
@@ -43,8 +43,8 @@ internal sealed class UserDetailsWindow : Window
 
         var info = new Border
         {
-            Background = Brush("#18202B"),
-            BorderBrush = Brush("#27313F"),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(18),
             Padding = new Thickness(18),
@@ -68,15 +68,15 @@ internal sealed class UserDetailsWindow : Window
             Spacing = 0,
             Children =
             {
-                new TextBlock { Text = "用户详情", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
-                new TextBlock { Text = "账户与存储空间信息", FontSize = 12, Foreground = Brush("#8FA0B8"), Margin = new Thickness(0, 4, 0, 0) },
+                new TextBlock { Text = "用户详情", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                new TextBlock { Text = "账户与存储空间信息", FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 4, 0, 0) },
                 WithMargin(avatar, new Thickness(0, 24, 0, 0)),
                 new TextBlock
                 {
                     Text = accountName,
                     FontSize = 18,
                     FontWeight = FontWeight.SemiBold,
-                    Foreground = Brushes.White,
+                    Foreground = UiTheme.Text,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 12, 0, 0)
                 },
@@ -84,7 +84,7 @@ internal sealed class UserDetailsWindow : Window
                 {
                     Text = "已通过 Microsoft 官方页面登录",
                     FontSize = 11.5,
-                    Foreground = Brush("#8FA0B8"),
+                    Foreground = UiTheme.Muted,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 4, 0, 0)
                 },
@@ -96,10 +96,10 @@ internal sealed class UserDetailsWindow : Window
         {
             Content = "关闭",
             Padding = new Thickness(18, 8),
-            Background = Brush("#1E2733"),
-            Foreground = Brushes.White,
+            Background = UiTheme.SurfaceAlt,
+            Foreground = UiTheme.Text,
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("#27313F"),
+            BorderBrush = UiTheme.Border,
             CornerRadius = new CornerRadius(12)
         };
         close.Click += (_, _) => Close(false);
@@ -107,15 +107,15 @@ internal sealed class UserDetailsWindow : Window
         {
             Content = "退出登录",
             Padding = new Thickness(18, 8),
-            Background = Brush("#3A2023"),
-            Foreground = Brush("#F06A70"),
+            Background = UiTheme.DangerSoft,
+            Foreground = UiTheme.Danger,
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(12)
         };
         logout.Click += (_, _) => Close(true);
         var footer = new Border
         {
-            BorderBrush = Brush("#27313F"),
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(0, 16, 0, 0),
             Child = new StackPanel
@@ -146,11 +146,11 @@ internal sealed class UserDetailsWindow : Window
     private static Control Row(string label, string value)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("112,*") };
-        grid.Children.Add(new TextBlock { Text = label, Foreground = Brush("#8FA0B8"), FontSize = 12 });
+        grid.Children.Add(new TextBlock { Text = label, Foreground = UiTheme.Muted, FontSize = 12 });
         var text = new TextBlock
         {
             Text = value,
-            Foreground = Brushes.White,
+            Foreground = UiTheme.Text,
             FontSize = 12.5,
             TextWrapping = TextWrapping.Wrap
         };
@@ -159,7 +159,7 @@ internal sealed class UserDetailsWindow : Window
         return grid;
     }
 
-    private static Control Divider() => new Border { Height = 1, Background = Brush("#222D3A") };
+    private static Control Divider() => new Border { Height = 1, Background = UiTheme.Border };
 
     private static Control WithMargin(Control control, Thickness margin)
     {

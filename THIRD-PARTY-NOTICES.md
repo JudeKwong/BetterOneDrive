@@ -68,3 +68,7 @@ licenses/
 - HarfBuzzSharp: <https://github.com/mono/SkiaSharp/blob/main/LICENSE.md>
 - Inter: <https://github.com/rsms/inter/blob/master/LICENSE.txt>
 - .NET: <https://github.com/dotnet/runtime/blob/main/LICENSE.TXT>
+
+## 4. UI 设计参考
+
+- **ScreenBench / Relaydesk**：MIT License，用于 BetterOneDrive 的暖亚麻/深松青视觉语言、桌面工作台布局与设计规则参考。项目地址：https://github.com/xintu1314/screenbench ，许可证文件：ScreenBench-LICENSE.txt。

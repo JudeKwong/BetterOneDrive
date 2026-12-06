@@ -17,7 +17,7 @@ internal sealed class DesktopNotificationWindow : Window
         ShowInTaskbar = false;
         Topmost = true;
         SystemDecorations = SystemDecorations.None;
-        Background = new SolidColorBrush(Color.Parse("#18202B"));
+        Background = UiTheme.Surface;
         Content = new Border
         {
             BorderBrush = new SolidColorBrush(Color.Parse("#35506B")),
@@ -29,8 +29,8 @@ internal sealed class DesktopNotificationWindow : Window
                 Spacing = 6,
                 Children =
                 {
-                    new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
-                    new TextBlock { Text = message, FontSize = 11.5, Foreground = new SolidColorBrush(Color.Parse("#AFC2D9")), TextWrapping = TextWrapping.Wrap, MaxHeight = 46 }
+                    new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                    new TextBlock { Text = message, FontSize = 11.5, Foreground = UiTheme.SecondaryText, TextWrapping = TextWrapping.Wrap, MaxHeight = 46 }
                 }
             }
         };

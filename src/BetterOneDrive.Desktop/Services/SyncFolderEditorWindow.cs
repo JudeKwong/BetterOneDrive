@@ -33,7 +33,7 @@ internal sealed class SyncFolderEditorWindow : Window
         MinWidth = 560;
         MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         _localPath = new TextBox { Text = _model.LocalPath, Watermark = "选择本地文件夹" };
         _remotePath = new TextBox { Text = _model.RemotePath, Watermark = "OneDrive 中的相对路径，留空表示根目录" };
@@ -56,7 +56,7 @@ internal sealed class SyncFolderEditorWindow : Window
             SelectedIndex = string.Equals(_model.ConflictPolicy, "newestWins", StringComparison.OrdinalIgnoreCase) ? 1 : 0,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        _status = new TextBlock { FontSize = 12, Foreground = Brush("#8FA0B8"), TextWrapping = TextWrapping.Wrap };
+        _status = new TextBlock { FontSize = 12, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap };
 
         var chooseLocal = new Button { Content = "选择…", Padding = new Thickness(14, 6), Margin = new Thickness(8, 0, 0, 0) };
         chooseLocal.Click += async (_, _) => await ChooseLocalAsync();
@@ -90,8 +90,8 @@ internal sealed class SyncFolderEditorWindow : Window
             Spacing = 8,
             Children =
             {
-                new TextBlock { Text = "同步文件夹", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White },
-                new TextBlock { Text = "定期比较本地与 OneDrive。自动同步不会传播删除操作；双向冲突时可保留两份。", FontSize = 12, Foreground = Brush("#8FA0B8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) },
+                new TextBlock { Text = "同步文件夹", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                new TextBlock { Text = "定期比较本地与 OneDrive。自动同步不会传播删除操作；双向冲突时可保留两份。", FontSize = 12, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) },
                 Label("本地目录"), localRow,
                 Label("OneDrive 目录"), remoteRow,
                 Label("同步方向"), _direction,
@@ -115,7 +115,7 @@ internal sealed class SyncFolderEditorWindow : Window
     {
         Text = text,
         FontSize = 12,
-        Foreground = Brush("#8FA0B8"),
+        Foreground = UiTheme.Muted,
         Margin = new Thickness(0, 10, 0, 0)
     };
 
