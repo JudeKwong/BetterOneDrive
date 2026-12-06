@@ -127,7 +127,7 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 - Beta / 迭代版本：**不上传远端**。
 - 正式版本：才上传完整的多平台、多类型资产。
 - 当前 1.0.0 正式版发布到 GitHub Releases。
-- 官网部署到 Cloudflare Pages：https://betteronedrive.JudeKwong.com/
+- 官网部署到 Cloudflare Workers 静态站点：https://betteronedrive.JudeKwong.com/
 
 ## 11. 版本记录
 
