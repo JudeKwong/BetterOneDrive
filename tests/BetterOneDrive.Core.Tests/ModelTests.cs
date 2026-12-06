@@ -28,6 +28,13 @@ public sealed class ModelTests
     }
 
     [Fact]
+    public void AppSettings_CloseToTrayDefaultsToDisabled()
+    {
+        var settings = new AppSettings();
+
+        Assert.False(settings.CloseToTray);
+    }
+    [Fact]
     public void TokenSet_ExpiresWithinTwoMinuteBuffer()
     {
         var token = new TokenSet { ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(1) };

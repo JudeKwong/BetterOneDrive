@@ -30,7 +30,7 @@ public sealed class AppSettings
 
     public int BandwidthLimitKBps { get; set; }
 
-    public bool CloseToTray { get; set; } = true;
+    public bool CloseToTray { get; set; }
 
     public bool StartWithWindows { get; set; }
 

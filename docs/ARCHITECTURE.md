@@ -1,6 +1,6 @@
 # 架构说明
 
-BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.2 使用 **浏览器 Cookie 登录 + 原生文件管理**：
+BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.3 使用 **浏览器 Cookie 登录 + 原生文件管理**：
 
 - Windows 平台壳用内嵌 Microsoft Edge WebView2 打开 **Microsoft 官方 OneDrive 登录页**。
 - 登录成功后，从官方页面读取其 `Identity.OAuth` 网页令牌及 `onedrive.live.com` Cookie。
@@ -9,7 +9,7 @@ BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结�
 - 不需要应用程序 ID、租户、客户端密钥或 Entra 应用注册。
 
 > Microsoft Graph 使用 OAuth 访问令牌，不接受浏览器 Cookie。因此 Cookie 登录下无法直接使用 Graph。
-> 1.0.2 选择调用 Microsoft 官方网页自己的 `_api/v2.0` 同源接口。该接口不是稳定公开 API，是当前实现的主要兼容性风险。
+> 1.0.3 选择调用 Microsoft 官方网页自己的 `_api/v2.0` 同源接口。该接口不是稳定公开 API，是当前实现的主要兼容性风险。
 
 ## 1. 设计原则
 
@@ -52,7 +52,7 @@ BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结�
 
 依赖方向：`Desktop → UI → Core`。
 
-> 仓库保留早期 OAuth/Graph 代码仅用于历史兼容与测试参考；1.0.2 主程序不再使用它们。
+> 仓库保留早期 OAuth/Graph 代码仅用于历史兼容与测试参考；1.0.3 主程序不再使用它们。
 
 ## 3. 登录与令牌刷新
 
