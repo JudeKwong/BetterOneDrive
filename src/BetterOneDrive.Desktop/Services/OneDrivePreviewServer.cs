@@ -1,0 +1,759 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using BetterOneDrive.Core.Services;
+using BetterOneDrive.Core.Web;
+using BetterOneDrive.UI.Services;
+
+namespace BetterOneDrive.Desktop.Services;
+
+internal enum PreviewMediaKind
+{
+    Image,
+    Video,
+    Audio,
+
+    Pdf
+}
+
+/// <summary>
+/// Loopback-only HTTP server used by the preview viewer. It serves byte ranges from OneDrive
+/// and caches aligned chunks on disk, so image/video/PDF previews do not become a visible
+/// download task and repeated views reuse the same cache.
+/// </summary>
+internal sealed class OneDrivePreviewServer : IAsyncDisposable
+{
+    private const int ChunkSize = 4 * 1024 * 1024;
+    private readonly IOneDrivePreviewSource _source;
+    private readonly string _cacheDirectory;
+    private readonly TcpListener _listener;
+    private readonly CancellationTokenSource _cts = new();
+    private readonly ConcurrentDictionary<string, PreviewSession> _sessions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string> _itemKeys = new(StringComparer.Ordinal);
+    private readonly Task _acceptLoop;
+
+    public OneDrivePreviewServer(IOneDrivePreviewSource source, string cacheDirectory)
+    {
+        _source = source;
+        _cacheDirectory = cacheDirectory;
+        Directory.CreateDirectory(_cacheDirectory);
+        _listener = new TcpListener(IPAddress.Loopback, 0);
+        _listener.Start();
+        var endpoint = (IPEndPoint)_listener.LocalEndpoint;
+        BaseUrl = $"http://127.0.0.1:{endpoint.Port}";
+        _acceptLoop = Task.Run(AcceptLoopAsync);
+    }
+
+    public string BaseUrl { get; }
+
+    public string Register(FilePreviewRequest request, PreviewMediaKind kind)
+    {
+        if (_itemKeys.TryGetValue(request.ItemId, out var existingKey)
+            && _sessions.TryGetValue(existingKey, out var existing))
+        {
+            Directory.CreateDirectory(existing.CacheDirectory);
+            return existingKey;
+        }
+
+        var key = Guid.NewGuid().ToString("N");
+        var directory = Path.Combine(_cacheDirectory, "media-" + key);
+        Directory.CreateDirectory(directory);
+        _itemKeys[request.ItemId] = key;
+        _sessions[key] = new PreviewSession
+        {
+            ItemId = request.ItemId,
+            FileName = request.FileName,
+            Size = Math.Max(0, request.Size),
+            ContentType = ResolveContentType(request.FileName, request.MimeType),
+            Kind = kind,
+            CacheDirectory = directory
+        };
+        return key;
+    }
+
+    public string ViewerUrl(string key, bool hasPrevious = false, bool hasNext = false)
+        => $"{BaseUrl}/viewer/{key}?prev={(hasPrevious ? 1 : 0)}&next={(hasNext ? 1 : 0)}";
+
+    public string MediaUrl(string key) => $"{BaseUrl}/media/{key}";
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        _listener.Stop();
+        try
+        {
+            await _acceptLoop.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (SocketException)
+        {
+        }
+
+        _cts.Dispose();
+    }
+
+    private async Task AcceptLoopAsync()
+    {
+        while (!_cts.IsCancellationRequested)
+        {
+            TcpClient client;
+            try
+            {
+                client = await _listener.AcceptTcpClientAsync(_cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (SocketException) when (_cts.IsCancellationRequested)
+            {
+                break;
+            }
+
+            _ = Task.Run(() => HandleClientAsync(client, _cts.Token));
+        }
+    }
+
+    private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
+    {
+        using (client)
+        {
+            try
+            {
+                using var stream = client.GetStream();
+                using var reader = new StreamReader(
+                    stream,
+                    Encoding.ASCII,
+                    detectEncodingFromByteOrderMarks: false,
+                    bufferSize: 2048,
+                    leaveOpen: true);
+                var requestLine = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(requestLine))
+                {
+                    return;
+                }
+
+                var parts = requestLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2)
+                {
+                    return;
+                }
+
+                var method = parts[0];
+                var target = parts[1];
+                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                string? line;
+                while (!string.IsNullOrEmpty(line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)))
+                {
+                    var separator = line.IndexOf(':');
+                    if (separator > 0)
+                    {
+                        headers[line[..separator].Trim()] = line[(separator + 1)..].Trim();
+                    }
+                }
+
+                if (!Uri.TryCreate(BaseUrl + target, UriKind.Absolute, out var uri))
+                {
+                    await WriteEmptyAsync(stream, 400, "Bad Request", cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                var segments = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (segments.Length != 2
+                    || !_sessions.TryGetValue(segments[1], out var session))
+                {
+                    await WriteEmptyAsync(stream, 404, "Not Found", cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                if (segments[0].Equals("viewer", StringComparison.OrdinalIgnoreCase)
+                    && method.Equals("GET", StringComparison.OrdinalIgnoreCase))
+                {
+                    var query = uri.Query;
+                    var hasPrevious = query.Contains("prev=1", StringComparison.Ordinal);
+                    var hasNext = query.Contains("next=1", StringComparison.Ordinal);
+                    var html = BuildViewerHtml(session, MediaUrl(segments[1]), hasPrevious, hasNext);
+                    await WriteTextAsync(stream, 200, "OK", "text/html; charset=utf-8", html, cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                if (segments[0].Equals("media", StringComparison.OrdinalIgnoreCase))
+                {
+                    await ServeMediaAsync(
+                        stream,
+                        session,
+                        segments[1],
+                        method,
+                        headers,
+                        cancellationToken).ConfigureAwait(false);
+                    return;
+                }
+
+                await WriteEmptyAsync(stream, 404, "Not Found", cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (IOException)
+            {
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Preview server request failed.", ex);
+            }
+        }
+    }
+
+    private async Task ServeMediaAsync(
+        NetworkStream stream,
+        PreviewSession session,
+        string key,
+        string method,
+        IReadOnlyDictionary<string, string> headers,
+        CancellationToken cancellationToken)
+    {
+        var isHead = method.Equals("HEAD", StringComparison.OrdinalIgnoreCase);
+        var isGet = method.Equals("GET", StringComparison.OrdinalIgnoreCase);
+        if (!isHead && !isGet)
+        {
+            await WriteEmptyAsync(stream, 405, "Method Not Allowed", cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var hasRange = headers.TryGetValue("Range", out var rangeHeader);
+        if (!TryParseRange(rangeHeader, session.Size, out var from, out var to))
+        {
+            var error = $"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{session.Size}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(error), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var status = hasRange ? 206 : 200;
+        var reason = hasRange ? "Partial Content" : "OK";
+        var contentLength = to >= from ? to - from + 1 : 0;
+        var headerBuilder = new StringBuilder();
+        headerBuilder.Append("HTTP/1.1 ").Append(status).Append(' ').Append(reason).Append("\r\n");
+        headerBuilder.Append("Content-Type: ").Append(session.ContentType).Append("\r\n");
+        headerBuilder.Append("Content-Length: ").Append(contentLength).Append("\r\n");
+        headerBuilder.Append("Accept-Ranges: bytes\r\n");
+        headerBuilder.Append("Cache-Control: no-store\r\n");
+        headerBuilder.Append("Connection: close\r\n");
+        if (hasRange)
+        {
+            headerBuilder.Append("Content-Range: bytes ").Append(from).Append('-').Append(to).Append('/').Append(session.Size).Append("\r\n");
+        }
+
+        headerBuilder.Append("\r\n");
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(headerBuilder.ToString()), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (isHead || session.Size <= 0 || contentLength <= 0)
+        {
+            return;
+        }
+
+        var firstChunkStart = AlignDown(from);
+        for (var chunkStart = firstChunkStart; chunkStart <= to; chunkStart += ChunkSize)
+        {
+            var chunkEnd = Math.Min(session.Size - 1, chunkStart + ChunkSize - 1);
+            var chunkFile = await GetChunkAsync(session, chunkStart, chunkEnd, cancellationToken)
+                .ConfigureAwait(false);
+            var copyFrom = Math.Max(from, chunkStart);
+            var copyTo = Math.Min(to, chunkEnd);
+            var count = copyTo - copyFrom + 1;
+            await using var file = new FileStream(
+                chunkFile,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite,
+                81920,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            file.Position = copyFrom - chunkStart;
+            await CopyToNetworkAsync(file, stream, count, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<string> GetChunkAsync(
+        PreviewSession session,
+        long chunkStart,
+        long chunkEnd,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(session.CacheDirectory);
+
+        var chunkFile = Path.Combine(
+
+            session.CacheDirectory,
+            $"{chunkStart:D20}-{chunkEnd:D20}.bin");
+
+        await session.ChunkGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (File.Exists(chunkFile))
+            {
+                return chunkFile;
+            }
+
+            using var response = await _source.OpenRangeAsync(
+                session.ItemId,
+                chunkStart,
+                chunkEnd,
+                cancellationToken).ConfigureAwait(false);
+
+            var sourceStart = response.RangeStart ?? 0;
+            if (sourceStart > chunkStart)
+            {
+                throw new InvalidOperationException("OneDrive returned an unexpected preview range.");
+            }
+
+            var temp = chunkFile + ".tmp";
+            try
+            {
+                await using (var output = new FileStream(
+                                 temp,
+                                 FileMode.Create,
+                                 FileAccess.Write,
+                                 FileShare.None,
+                                 81920,
+                                 FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    if (sourceStart < chunkStart)
+                    {
+                        await SkipAsync(response.Content, chunkStart - sourceStart, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
+                    await CopyExactAsync(
+                        response.Content,
+                        output,
+                        chunkEnd - chunkStart + 1,
+                        cancellationToken).ConfigureAwait(false);
+                    await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                File.Move(temp, chunkFile, true);
+            }
+            catch
+            {
+                TryDelete(temp);
+                throw;
+            }
+
+            return chunkFile;
+        }
+        finally
+        {
+            session.ChunkGate.Release();
+        }
+    }
+
+    private static async Task CopyExactAsync(
+        Stream source,
+        Stream destination,
+        long count,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new byte[81920];
+        var remaining = count;
+        while (remaining > 0)
+        {
+            var read = await source.ReadAsync(
+                buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)),
+                cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                throw new EndOfStreamException("OneDrive preview stream ended unexpectedly.");
+            }
+
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            remaining -= read;
+        }
+    }
+
+    private static async Task SkipAsync(Stream source, long count, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[81920];
+        var remaining = count;
+        while (remaining > 0)
+        {
+            var read = await source.ReadAsync(
+                buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)),
+                cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                throw new EndOfStreamException("OneDrive preview stream ended unexpectedly.");
+            }
+
+            remaining -= read;
+        }
+    }
+
+    private static async Task CopyToNetworkAsync(
+        Stream source,
+        Stream destination,
+        long count,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new byte[81920];
+        var remaining = count;
+        while (remaining > 0)
+        {
+            var read = await source.ReadAsync(
+                buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)),
+                cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            remaining -= read;
+        }
+    }
+
+    private static async Task WriteTextAsync(
+        NetworkStream stream,
+        int status,
+        string reason,
+        string contentType,
+        string text,
+        CancellationToken cancellationToken)
+    {
+        var body = Encoding.UTF8.GetBytes(text);
+        var header = $"HTTP/1.1 {status} {reason}\r\nContent-Type: {contentType}\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(header), cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task WriteEmptyAsync(
+        NetworkStream stream,
+        int status,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var header = $"HTTP/1.1 {status} {reason}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(header), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool TryParseRange(string? header, long size, out long from, out long to)
+    {
+        from = 0;
+        to = Math.Max(0, size - 1);
+        if (string.IsNullOrWhiteSpace(header))
+        {
+            return true;
+        }
+
+        var value = header.Trim();
+        if (!value.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var part = value[6..].Split(',')[0].Trim();
+        var dash = part.IndexOf('-');
+        if (dash < 0)
+        {
+            return false;
+        }
+
+        var startText = part[..dash].Trim();
+        var endText = part[(dash + 1)..].Trim();
+        if (startText.Length == 0)
+        {
+            if (!long.TryParse(endText, out var suffix))
+            {
+                return false;
+            }
+
+            from = Math.Max(0, size - suffix);
+            to = size - 1;
+        }
+        else
+        {
+            if (!long.TryParse(startText, out from))
+            {
+                return false;
+            }
+
+            to = endText.Length == 0 ? size - 1 : long.TryParse(endText, out var parsed) ? parsed : -1;
+        }
+
+        if (size <= 0 || from < 0 || from >= size || to < from)
+        {
+            return false;
+        }
+
+        to = Math.Min(to, size - 1);
+        return true;
+    }
+
+    private static long AlignDown(long value) => value / ChunkSize * ChunkSize;
+
+    private static string ResolveContentType(string fileName, string? mimeType)
+    {
+        if (!string.IsNullOrWhiteSpace(mimeType))
+        {
+            return mimeType;
+        }
+
+        return Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            ".svg" => "image/svg+xml",
+            ".pdf" => "application/pdf",
+            ".mp4" or ".m4v" => "video/mp4",
+            ".webm" => "video/webm",
+            ".mov" => "video/quicktime",
+            ".mkv" => "video/x-matroska",
+            ".mp3" => "audio/mpeg",
+            ".m4a" => "audio/mp4",
+            ".wav" => "audio/wav",
+            ".ogg" or ".opus" => "audio/ogg",
+            ".flac" => "audio/flac",
+            _ => "application/octet-stream"
+        };
+    }
+
+    private static string BuildViewerHtml(PreviewSession session, string mediaUrl, bool hasPrevious, bool hasNext)
+    {
+        var kind = session.Kind switch
+        {
+            PreviewMediaKind.Image => "image",
+            PreviewMediaKind.Video => "video",
+            _ => "audio"
+        };
+        var mediaElement = session.Kind switch
+        {
+            PreviewMediaKind.Image => "<img id=\"content\" alt=\"\" draggable=\"false\">",
+            PreviewMediaKind.Video => "<video id=\"content\" playsinline></video>",
+            _ => string.Empty
+        };
+        var audioElement = session.Kind == PreviewMediaKind.Audio
+            ? "<audio id=\"content\" controls autoplay></audio>"
+            : string.Empty;
+        var videoControls = session.Kind == PreviewMediaKind.Video
+            ? "<button id=\"play\" type=\"button\">▶</button><input id=\"seek\" type=\"range\" min=\"0\" max=\"1000\" value=\"0\"><span id=\"time\">0:00</span>"
+            : string.Empty;
+        var title = WebUtility.HtmlEncode(session.FileName);
+        var html = """
+            <!doctype html>
+            <html>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width,initial-scale=1">
+              <title>__TITLE__</title>
+              <style>
+                :root { color-scheme: dark; --accent:#5b9bf8; }
+                * { box-sizing: border-box; }
+                html, body { margin:0; height:100%; overflow:hidden; background:#0b1220; color:#d9e2f0; font-family:"Segoe UI",sans-serif; }
+                body { display:flex; flex-direction:column; }
+                #toolbar { height:48px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px; background:#18202b; border-bottom:1px solid #27313f; }
+                #toolbar button { border:0; border-radius:7px; background:#263140; color:#d9e2f0; padding:6px 11px; cursor:pointer; }
+                #toolbar button:hover { background:#334155; }
+                #seek { flex:1; accent-color:var(--accent); }
+                #time { min-width:86px; text-align:right; font-size:12px; color:#9fb0c7; }
+                #stage { position:relative; flex:1; min-height:0; overflow:hidden; cursor:grab; touch-action:none; background:#0b1220; }
+                #content { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) translate(var(--tx,0px),var(--ty,0px)) scale(var(--scale,1)); transform-origin:center center; user-select:none; -webkit-user-drag:none; }
+                img#content { max-width:100%; max-height:100%; }
+                video#content { width:100%; height:100%; object-fit:contain; background:#000; }
+                #audio-wrap { display:none; flex:1; align-items:center; justify-content:center; padding:32px; }
+                #audio-wrap audio { width:min(720px,90vw); }
+                body[data-kind="audio"] #toolbar, body[data-kind="audio"] #stage { display:none; }
+                body[data-kind="audio"] #audio-wrap { display:flex; }
+                body[data-kind="image"] #video-only { display:none; }
+                body[data-kind="image"] #seek, body[data-kind="image"] #time, body[data-kind="image"] #play { display:none; }
+                #status { position:absolute; left:14px; bottom:14px; padding:6px 9px; border-radius:7px; background:#18202b; color:#9fb0c7; font-size:11px; }
+                #stage:active { cursor:grabbing; }
+                body[data-kind="video"] #toolbar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:min(720px,calc(100vw - 40px)); height:48px; z-index:20; border-radius:12px; background:#E618202B; border:1px solid #334155; transition:opacity .2s ease; }
+                body[data-kind="video"] #toolbar.hidden { opacity:0; pointer-events:none; }
+                .side-nav { position:fixed; top:50%; transform:translateY(-50%); width:52px; height:52px; padding:0; display:flex; align-items:center; justify-content:center; opacity:0; border:0; border-radius:50%; background:transparent; color:#FFFFFF; font-size:28px; line-height:1; cursor:pointer; z-index:10; text-shadow:0 1px 5px #000000CC; transition:opacity .15s ease, transform .15s ease; }
+                .side-nav:hover { opacity:.9; transform:translateY(-50%) scale(1.08); }
+                #navPrev { left:12px; }
+                #navNext { right:12px; }
+              </style>
+            </head>
+            <body data-kind="__KIND__">
+              <div id="toolbar">
+                <button id="zoomOut" type="button">−</button>
+                <button id="zoomIn" type="button">+</button>
+                <button id="reset" type="button">适应</button>
+                <span id="video-only">__VIDEO_CONTROLS__</span>
+              </div>
+              <div id="stage">__MEDIA_ELEMENT__<div id="status"></div></div>
+              <div id="audio-wrap">__AUDIO_ELEMENT__</div>
+              <button id="navPrev" class="side-nav" type="button" aria-label="上一张">‹</button>
+              <button id="navNext" class="side-nav" type="button" aria-label="下一张">›</button>
+              <script>
+                const mediaUrl = "__MEDIA_URL__";
+                const kind = "__KIND__";
+                const content = document.getElementById("content");
+                const stage = document.getElementById("stage");
+                const status = document.getElementById("status");
+                let scale = 1, tx = 0, ty = 0, dragging = false, lastX = 0, lastY = 0, moved = 0;
+                function apply() {
+                  if (!content) return;
+                  content.style.setProperty("--scale", scale);
+                  content.style.setProperty("--tx", tx + "px");
+                  content.style.setProperty("--ty", ty + "px");
+                }
+                function reset() { scale = 1; tx = 0; ty = 0; apply(); }
+                function zoomAt(factor, clientX, clientY) {
+                  if (!content || !stage) return;
+                  const rect = stage.getBoundingClientRect();
+                  const cx = clientX - rect.left - rect.width / 2;
+                  const cy = clientY - rect.top - rect.height / 2;
+                  const next = Math.min(64, Math.max(1, scale * factor));
+                  if (next === scale) return;
+                  tx = cx - (cx - tx) * (next / scale);
+                  ty = cy - (cy - ty) * (next / scale);
+                  scale = next;
+                  apply();
+                }
+                const hasPrevious = __HAS_PREV__;
+                const hasNext = __HAS_NEXT__;
+                const navPrev = document.getElementById("navPrev");
+                const navNext = document.getElementById("navNext");
+                if (navPrev && !hasPrevious) navPrev.style.display = "none";
+                if (navNext && !hasNext) navNext.style.display = "none";
+                function postNavigation(direction) {
+                  try { window.chrome?.webview?.postMessage(direction); } catch {}
+                }
+                navPrev?.addEventListener("click", () => postNavigation("bod-prev"));
+                navNext?.addEventListener("click", () => postNavigation("bod-next"));
+                document.addEventListener("keydown", (event) => {
+                  if (event.key === "ArrowLeft" && hasPrevious) { event.preventDefault(); postNavigation("bod-prev"); }
+                  if (event.key === "ArrowRight" && hasNext) { event.preventDefault(); postNavigation("bod-next"); }
+                });                function centerZoom(factor) {
+                  if (!stage) return;
+                  const rect = stage.getBoundingClientRect();
+                  zoomAt(factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+                }
+                if (content) {
+                  content.src = mediaUrl;
+                  content.addEventListener("error", () => { if (status) status.textContent = "无法加载预览"; });
+                  content.addEventListener("loadedmetadata", () => { if (status && kind === "video") status.textContent = "拖动画面可平移，滚轮可缩放"; });
+                }
+                if (stage && kind !== "audio") {
+                  stage.addEventListener("wheel", (event) => {
+                    event.preventDefault();
+                    zoomAt(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX, event.clientY);
+                  }, { passive: false });
+                  stage.addEventListener("pointerdown", (event) => {
+                    if (event.button !== 0) return;
+                    dragging = true; moved = 0; lastX = event.clientX; lastY = event.clientY;
+                    stage.setPointerCapture(event.pointerId);
+                  });
+                  stage.addEventListener("pointermove", (event) => {
+                    if (!dragging) return;
+                    const dx = event.clientX - lastX, dy = event.clientY - lastY;
+                    lastX = event.clientX; lastY = event.clientY;
+                    tx += dx; ty += dy; moved += Math.abs(dx) + Math.abs(dy); apply();
+                  });
+                  stage.addEventListener("pointerup", () => {
+                    if (!dragging) return;
+                    dragging = false;
+                    if (kind === "video" && moved < 6) togglePlay();
+                  });
+                  stage.addEventListener("pointercancel", () => { dragging = false; });
+                }
+                document.getElementById("zoomIn")?.addEventListener("click", () => centerZoom(1.2));
+                document.getElementById("zoomOut")?.addEventListener("click", () => centerZoom(1 / 1.2));
+                document.getElementById("reset")?.addEventListener("click", reset);
+                if (kind === "video" && content) {
+                  const play = document.getElementById("play");
+                  const seek = document.getElementById("seek");
+                  const time = document.getElementById("time");
+                  const updateTime = () => {
+                    if (!time || !content.duration) return;
+                    const seconds = Math.floor(content.currentTime || 0);
+                    time.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+                    if (seek && document.activeElement !== seek && content.duration) seek.value = String(Math.floor(content.currentTime / content.duration * 1000));
+                  };
+                  content.addEventListener("timeupdate", updateTime);
+                  content.addEventListener("loadedmetadata", updateTime);
+                  content.addEventListener("play", () => { if (play) play.textContent = "❚❚"; });
+                  content.addEventListener("pause", () => { if (play) play.textContent = "▶"; });
+                  play?.addEventListener("click", togglePlay);
+                  seek?.addEventListener("input", () => {
+                    if (content.duration && seek) content.currentTime = Number(seek.value) / 1000 * content.duration;
+                  });
+                }
+                if (kind === "video") {
+                  const toolbar = document.getElementById("toolbar");
+                  let hideTimer = 0;
+                  const scheduleHide = () => {
+                    clearTimeout(hideTimer);
+                    hideTimer = setTimeout(() => toolbar?.classList.add("hidden"), 2500);
+                  };
+                  const showControls = () => {
+                    toolbar?.classList.remove("hidden");
+                    scheduleHide();
+                  };
+                  document.addEventListener("pointermove", showControls, { passive: true });
+                  stage?.addEventListener("pointermove", showControls, { passive: true });
+                  toolbar?.addEventListener("pointerenter", () => {
+                    clearTimeout(hideTimer);
+                    toolbar.classList.remove("hidden");
+                  });
+                  toolbar?.addEventListener("pointerleave", scheduleHide);
+                  showControls();
+                }                function togglePlay() {
+                  if (kind !== "video" || !content) return;
+                  if (content.paused) content.play().catch(() => { if (status) status.textContent = "点击后按播放键开始"; });
+                  else content.pause();
+                }
+              </script>
+            </body>
+            </html>
+            """;
+        return html
+            .Replace("__TITLE__", title, StringComparison.Ordinal)
+            .Replace("__KIND__", kind, StringComparison.Ordinal)
+            .Replace("__MEDIA_URL__", WebUtility.HtmlEncode(mediaUrl), StringComparison.Ordinal)
+            .Replace("__MEDIA_ELEMENT__", mediaElement, StringComparison.Ordinal)
+            .Replace("__AUDIO_ELEMENT__", audioElement, StringComparison.Ordinal)
+            .Replace("__VIDEO_CONTROLS__", videoControls, StringComparison.Ordinal)
+            .Replace("__HAS_PREV__", hasPrevious ? "true" : "false", StringComparison.Ordinal)
+            .Replace("__HAS_NEXT__", hasNext ? "true" : "false", StringComparison.Ordinal);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best effort cleanup.
+        }
+    }
+
+    private sealed class PreviewSession
+    {
+        public required string ItemId { get; init; }
+        public required string FileName { get; init; }
+        public required long Size { get; init; }
+        public required string ContentType { get; init; }
+        public required PreviewMediaKind Kind { get; init; }
+        public required string CacheDirectory { get; init; }
+        public SemaphoreSlim ChunkGate { get; } = new(1, 1);
+    }
+}

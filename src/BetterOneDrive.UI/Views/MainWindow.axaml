@@ -1,0 +1,753 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BetterOneDrive.UI.Views.MainWindow"
+        Title="BetterOneDrive — 原生 OneDrive 文件管理"
+        Width="1280" Height="820"
+        MinWidth="1020" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}">
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
+    <KeyBinding Gesture="Alt+Up" Command="{Binding GoUpCommand}" />
+    <KeyBinding Gesture="Ctrl+U" Command="{Binding UploadCommand}" />
+    <KeyBinding Gesture="F2" Command="{Binding RenameItemCommand}" CommandParameter="{Binding SelectedItem}" />
+    <KeyBinding Gesture="Delete" Command="{Binding BatchDeleteCommand}" />
+    <KeyBinding Gesture="Alt+Left" Command="{Binding GoBackCommand}" />
+    <KeyBinding Gesture="Alt+Right" Command="{Binding GoForwardCommand}" />
+    <KeyBinding Gesture="Ctrl+L" Command="{Binding GoToPathCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding NewFolderCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+U" Command="{Binding UploadFolderCommand}" />
+    <KeyBinding Gesture="Ctrl+F" Command="{Binding SearchGlobalCommand}" />
+  </Window.KeyBindings>
+
+  <Grid>
+    <!-- ============================ SIGNED OUT / LOGIN ============================ -->
+    <Grid IsVisible="{Binding IsSignedOut}" ColumnDefinitions="1.05*,0.95*">
+      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" ClipToBounds="True">
+        <Grid>
+          <Border Width="420" Height="420" CornerRadius="210" Background="#0CFFFFFF"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-160,-150,0" />
+          <Border Width="300" Height="300" CornerRadius="150" Background="#08FFFFFF"
+                  HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-130,0,0,-120" />
+
+          <Grid Margin="52,44,52,34" RowDefinitions="Auto,*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Image Source="avares://BetterOneDrive.UI/Assets/Logo.png" Width="44" Height="44" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="BetterOneDrive" Foreground="#FFFFFF" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="原生 OneDrive 文件管理器" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="11" />
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" VerticalAlignment="Center" MaxWidth="480" HorizontalAlignment="Left">
+              <TextBlock Text="用 Microsoft 账户&#x0a;登录你的 OneDrive"
+                         Foreground="#FFFFFF" FontSize="36" FontWeight="SemiBold" LineHeight="46" />
+              <TextBlock Margin="0,18,0,0" MaxWidth="440" TextWrapping="Wrap"
+                         Text="登录由 Microsoft Edge WebView2 承载；登录完成后，文件浏览、上传、下载、重命名和删除都在 BetterOneDrive 的原生界面中完成。"
+                         Foreground="{DynamicResource SidebarTextBrush}" FontSize="14" LineHeight="22" />
+
+              <StackPanel Margin="0,32,0,0" Spacing="14">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
+                    <Path Data="{StaticResource IconCheck}" Stroke="#FFFFFF" StrokeThickness="1.8" Width="15" Height="15" Stretch="Uniform" />
+                  </Border>
+                  <TextBlock Text="不需要应用程序 ID、租户或 Entra 注册" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
+                    <Path Data="{StaticResource IconCloud}" Fill="#FFFFFF" Width="16" Height="16" Stretch="Uniform" />
+                  </Border>
+                  <TextBlock Text="原生文件列表，不是 OneDrive 网页套壳" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
+                    <Path Data="{StaticResource IconInfo}" Stroke="#FFFFFF" StrokeThickness="1.6" Width="15" Height="15" Stretch="Uniform" />
+                  </Border>
+                  <TextBlock Text="网页令牌使用 Windows DPAPI 加密保存在本机" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Border Width="30" Height="30" CornerRadius="9" Background="#26FFFFFF">
+                    <Path Data="{StaticResource IconFolderPlus}" Stroke="#FFFFFF" StrokeThickness="1.6" Width="15" Height="15" Stretch="Uniform" />
+                  </Border>
+                  <TextBlock Text="支持多文件上传、下载、新建文件夹、重命名和删除" Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
+            <TextBlock Grid.Row="2" Text="BetterOneDrive 是第三方客户端 · 不隶属于 Microsoft"
+                       Foreground="{DynamicResource SidebarMutedBrush}" FontSize="11" />
+          </Grid>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Column="1" Margin="54,44">
+        <Border Classes="card" Padding="34" VerticalAlignment="Center" HorizontalAlignment="Stretch" MaxWidth="500">
+          <StackPanel Spacing="0">
+            <TextBlock Text="登录" Classes="h1" />
+            <TextBlock Margin="0,8,0,0" Classes="secondary" TextWrapping="Wrap" LineHeight="20"
+                       Text="点击下方按钮打开 Microsoft 官方登录窗口。BetterOneDrive 只读取登录后的 OneDrive 网页会话，不读取你的密码。" />
+
+            <Border Classes="soft" Margin="0,24,0,0" Padding="16,14">
+              <StackPanel Spacing="9">
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                  <Path Data="{StaticResource IconCheck}" Stroke="{DynamicResource SuccessBrush}" StrokeThickness="1.8"
+                        Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
+                  <TextBlock Text="无需客户端 ID、租户或客户端密钥" Classes="secondary" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                  <Path Data="{StaticResource IconCheck}" Stroke="{DynamicResource SuccessBrush}" StrokeThickness="1.8"
+                        Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
+                  <TextBlock Text="Cookie 保留在 WebView2 的本机配置中" Classes="secondary" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                  <Path Data="{StaticResource IconCheck}" Stroke="{DynamicResource SuccessBrush}" StrokeThickness="1.8"
+                        Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
+                  <TextBlock Text="文件操作使用原生界面，不显示 OneDrive 网页" Classes="secondary" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Button Classes="primary" Margin="0,24,0,0" Height="46" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" Command="{Binding SignInCommand}"
+                    IsEnabled="{Binding IsNotLoginBusy}">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Path Data="{StaticResource IconCloud}" Fill="#FFFFFF" Width="18" Height="18" Stretch="Uniform" />
+                <TextBlock Text="使用 Microsoft 账户登录" FontSize="14" FontWeight="SemiBold" />
+              </StackPanel>
+            </Button>
+
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoginBusy}" Margin="0,14,0,0" Height="4" />
+
+            <Border IsVisible="{Binding HasLoginError}" Margin="0,16,0,0" Padding="12,10"
+                    CornerRadius="10" Background="{DynamicResource DangerSoftBrush}">
+              <TextBlock Text="{Binding LoginError}" Foreground="{DynamicResource DangerBrush}"
+                         FontSize="12" TextWrapping="Wrap" />
+            </Border>
+
+            <TextBlock Margin="0,22,0,0" Classes="caption" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="登录页由 Microsoft 官方提供。BetterOneDrive 不会上传你的 Cookie 或访问令牌。" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- ============================ SIGNED IN / NATIVE FILE MANAGER ============================ -->
+    <Grid IsVisible="{Binding IsSignedIn}" ColumnDefinitions="252,*">
+      <!-- Sidebar -->
+      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" ClipToBounds="True">
+        <Grid Margin="18,24,18,20" RowDefinitions="Auto,*,Auto">
+          <StackPanel Orientation="Horizontal" Spacing="11">
+            <Image Source="avares://BetterOneDrive.UI/Assets/Logo.png" Width="38" Height="38" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="BetterOneDrive" Foreground="#FFFFFF" FontSize="16" FontWeight="SemiBold" />
+              <TextBlock Text="原生文件管理" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="10.5" />
+            </StackPanel>
+          </StackPanel>
+
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,30,0,0">
+            <StackPanel>
+              <TextBlock Text="导航" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="10.5"
+                         FontWeight="SemiBold" Margin="10,0,0,8" />
+              <ItemsControl ItemsSource="{Binding NavItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="nav" Classes.selected="{Binding IsSelected}"
+                            Tag="{Binding Key}" Click="OnNavClick"
+                            HorizontalContentAlignment="Stretch" Margin="0,2">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <Path Data="{Binding Icon}" Stroke="{DynamicResource SidebarTextBrush}"
+                              StrokeThickness="1.6" Width="17" Height="17" Stretch="Uniform"
+                              VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="11,0,0,0"
+                                   Foreground="{DynamicResource SidebarTextBrush}" FontSize="13.5"
+                                   VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Button Background="{DynamicResource SidebarCardBrush}" BorderThickness="0" CornerRadius="12"
+                      Padding="14" Margin="0,28,0,0" HorizontalContentAlignment="Stretch"
+                      Command="{Binding OpenStorageCommand}"
+                      ToolTip.Tip="查看存储空间详情">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="存储空间" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="11" />
+                  <TextBlock Text="{Binding QuotaText}" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" />
+                  <ProgressBar Value="{Binding QuotaPercent}" Height="5" />
+                </StackPanel>
+              </Button>
+</StackPanel>
+          </ScrollViewer>
+
+          <StackPanel Grid.Row="2" Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <Button Background="{DynamicResource SidebarCardBrush}" BorderThickness="0" CornerRadius="16"
+                      Padding="12" HorizontalContentAlignment="Stretch" Command="{Binding ShowUserDetailsCommand}"
+                      ToolTip.Tip="查看用户详情">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Border Width="38" Height="38" CornerRadius="19" Background="#33FFFFFF"
+                          BorderBrush="#55FFFFFF" BorderThickness="1">
+                    <TextBlock Text="{Binding AccountInitial}" Foreground="#FFFFFF" FontSize="16"
+                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="3" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding AccountName}" Foreground="#FFFFFF" FontSize="13"
+                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="用户详情" Foreground="{DynamicResource SidebarMutedBrush}" FontSize="10.5" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="›" Foreground="{DynamicResource SidebarMutedBrush}"
+                             FontSize="22" VerticalAlignment="Center" Margin="6,0,0,0" />
+                </Grid>
+              </Button>
+              <Button Grid.Column="1" Classes="icon" Command="{Binding OpenSettingsCommand}"
+                      Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="设置"
+                      Background="{DynamicResource SidebarCardBrush}">
+                <Path Data="{StaticResource IconSettings}" Stroke="{DynamicResource SidebarTextBrush}"
+                      StrokeThickness="1.6" Width="17" Height="17" Stretch="Uniform" />
+              </Button>
+            </Grid>
+          </StackPanel>        </Grid>
+      </Border>
+
+      <!-- Main content -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+          <Grid Height="66" ColumnDefinitions="Auto,*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <TextBlock Text="OneDrive" FontSize="16" FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+              <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="7" Padding="8,3"
+                      VerticalAlignment="Center">
+                <TextBlock Text="原生文件管理" FontSize="10.5" Foreground="{DynamicResource AccentTextBrush}" />
+              </Border>
+            </StackPanel>
+
+            <Border Grid.Column="1" Margin="20,0" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                    Background="{DynamicResource SurfaceAltBrush}" CornerRadius="12" Padding="11,6" MinWidth="240" MaxWidth="460"
+                    IsVisible="{Binding IsFilesView}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Path Data="{StaticResource IconSearch}" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.6"
+                      Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" x:Name="SearchBox" Classes="searchInput" Text="{Binding SearchText, Mode=TwoWay}"
+                         Watermark="筛选当前目录，Enter 全局搜索" Margin="8,0,6,0" VerticalAlignment="Center"
+                         MinWidth="120" KeyDown="OnSearchKeyDown" />
+                <Button Grid.Column="2" Classes="icon" Command="{Binding ClearSearchCommand}"
+                        IsVisible="{Binding IsSearchResults}" ToolTip.Tip="清除搜索" Width="28" Height="28">
+                  <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.6"
+                        Width="11" Height="11" Stretch="Uniform" />
+                </Button>
+              </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <Button Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="刷新">
+                <Path Data="{StaticResource IconRefresh}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.6"
+                      Width="15" Height="15" Stretch="Uniform" />
+              </Button>
+              <Button Classes="secondary" Content="上传" IsVisible="{Binding IsMyFilesView}">
+                <Button.Flyout>
+                  <MenuFlyout>
+                    <MenuItem Header="上传文件" Command="{Binding UploadCommand}" />
+                    <MenuItem Header="上传文件夹" Command="{Binding UploadFolderCommand}" />
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+              <Button Classes="secondary" Content="列表 / 网格" Command="{Binding ToggleViewCommand}" IsVisible="{Binding IsFilesView}" ToolTip.Tip="切换列表或缩略图网格" />
+              <Button Classes="icon" Command="{Binding ToggleThemeCommand}" ToolTip.Tip="切换主题">
+                <Path Data="{StaticResource IconTheme}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.6"
+                      Width="16" Height="16" Stretch="Uniform" />
+              </Button>
+              <Button Classes="icon" Command="{Binding AboutCommand}" ToolTip.Tip="关于">
+                <Path Data="{StaticResource IconInfo}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.6"
+                      Width="16" Height="16" Stretch="Uniform" />
+              </Button>
+            </StackPanel>          </Grid>
+        </Border>
+        <!-- File list -->
+        <Grid Grid.Row="2" Margin="22,16,22,0" RowDefinitions="Auto,Auto,*" IsVisible="{Binding IsFilesView}">
+          <Grid ColumnDefinitions="44,*,160,100,120" Margin="12,0,12,8" IsVisible="{Binding IsListView}">
+            <TextBlock Grid.Column="1" Text="名称" Classes="caption" />
+            <TextBlock Grid.Column="2" Text="修改时间" Classes="caption" />
+            <TextBlock Grid.Column="3" Text="大小" Classes="caption" />
+            <TextBlock Grid.Column="4" Text="类型" Classes="caption" />
+          </Grid>
+          <TextBlock Grid.Row="0" Text="缩略图视图 · Ctrl / Shift 多选" Classes="caption" Margin="12,0,0,8"
+                     IsVisible="{Binding IsGridView}" />
+
+          <Border Grid.Row="1" IsVisible="{Binding HasError}" Background="{DynamicResource DangerSoftBrush}"
+                  CornerRadius="9" Padding="12,9" Margin="0,0,0,8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                         TextWrapping="Wrap" />
+              <Button Grid.Column="1" Classes="link" Content="关闭" Margin="10,0,0,0"
+                      Command="{Binding DismissErrorCommand}" VerticalAlignment="Top" />
+            </Grid>
+          </Border>
+
+          <Border Grid.Row="2" Classes="card" ClipToBounds="True">
+            <Grid>
+              <ListBox Grid.Row="1" x:Name="FileList" ItemsSource="{Binding Items}"
+                       SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                       SelectionMode="Multiple"
+                       SelectionChanged="OnFileSelectionChanged"
+                       IsVisible="{Binding IsListView}"
+                       DoubleTapped="OnFileListDoubleTapped"
+                       PointerPressed="OnFileListPointerPressed"
+                       PointerMoved="OnFileListPointerMoved"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="预览" Command="{Binding PreviewItemCommand}" CommandParameter="{Binding SelectedItem}" />
+                    <MenuItem Header="批量下载" Command="{Binding BatchDownloadCommand}" />
+                    <MenuItem Header="分享管理" Command="{Binding ShowSharingCommand}" />
+                    <Separator />
+                    <MenuItem Header="剪切" Command="{Binding BatchCutCommand}" />
+                    <MenuItem Header="复制" Command="{Binding BatchCopyCommand}" />
+                    <MenuItem Header="粘贴" Command="{Binding PasteCommand}" />
+                    <MenuItem Header="移动到…" Command="{Binding BatchMoveCommand}" />
+                    <Separator />
+                    <MenuItem Header="重命名" Command="{Binding RenameItemCommand}" CommandParameter="{Binding SelectedItem}" />
+                    <MenuItem Header="标签…" Command="{Binding TagItemCommand}" />
+                    <MenuItem Header="文件详情" Command="{Binding ShowDetailsCommand}" />
+                    <MenuItem Header="版本历史" Command="{Binding ShowVersionsCommand}" />
+                    <MenuItem Header="用本地应用打开" Command="{Binding OpenLocalCommand}" />
+                    <MenuItem Header="复制路径" Command="{Binding CopyPathCommand}" />
+                    <MenuItem Header="计算文件夹大小" Command="{Binding ComputeFolderSizeCommand}" CommandParameter="{Binding SelectedItem}" />
+                    <MenuItem Header="恢复" Command="{Binding RestoreRecycleItemCommand}" CommandParameter="{Binding SelectedItem}" />
+                    <MenuItem Header="永久删除" Command="{Binding DeletePermanentlyCommand}" CommandParameter="{Binding SelectedItem}" />
+                    <Separator />
+                    <MenuItem Header="删除" Command="{Binding BatchDeleteCommand}" />
+                  <Separator />
+                    <MenuItem Header="新建文件夹" Command="{Binding NewFolderCommand}" />
+                    <MenuItem Header="新建文本文件" Command="{Binding NewTextFileCommand}" />
+                    <MenuItem Header="上传文件" Command="{Binding UploadCommand}" />
+                    <MenuItem Header="上传文件夹" Command="{Binding UploadFolderCommand}" />
+                  </ContextMenu>
+                </ListBox.ContextMenu>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="44,*,160,100,120" Margin="12,8" Background="Transparent">
+                      <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource SurfaceAltBrush}"
+                              VerticalAlignment="Center">
+                        <Grid>
+                          <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="18" Height="18"
+                                Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                IsVisible="{Binding !HasThumbnail}" />
+                          <Image Source="{Binding Thumbnail}" Width="30" Height="30" Stretch="UniformToFill"
+                                 IsVisible="{Binding HasThumbnail}" />
+                        </Grid>
+                      </Border>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <TextBlock Text="{Binding Name}" FontSize="13.2" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                          <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="5,1"
+                                  IsVisible="{Binding HasTag}">
+                            <TextBlock Text="{Binding Tag}" FontSize="9.5" Foreground="White" />
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding DetailLine}" Classes="caption" Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="2" Text="{Binding ModifiedText}" Classes="caption"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding SizeText}" Classes="caption"
+                                 VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="4" Text="{Binding TypeLabel}" Classes="caption"
+                                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <ListBox x:Name="GalleryList" ItemsSource="{Binding Items}"
+                       SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                       SelectionMode="Multiple"
+                       SelectionChanged="OnFileSelectionChanged"
+                       IsVisible="{Binding IsGridView}"
+                       DoubleTapped="OnFileListDoubleTapped"
+                       Background="Transparent"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="预览" Command="{Binding PreviewItemCommand}" CommandParameter="{Binding SelectedItem}" />
+                    <MenuItem Header="批量下载" Command="{Binding BatchDownloadCommand}" />
+                    <MenuItem Header="分享管理" Command="{Binding ShowSharingCommand}" />
+                    <MenuItem Header="移动到…" Command="{Binding BatchMoveCommand}" />
+                    <MenuItem Header="删除" Command="{Binding BatchDeleteCommand}" />
+                    <MenuItem Header="文件详情" Command="{Binding ShowDetailsCommand}" />
+                    <MenuItem Header="版本历史" Command="{Binding ShowVersionsCommand}" />
+                    <MenuItem Header="标签…" Command="{Binding TagItemCommand}" />
+                  <Separator />
+                    <MenuItem Header="新建文件夹" Command="{Binding NewFolderCommand}" />
+                    <MenuItem Header="新建文本文件" Command="{Binding NewTextFileCommand}" />
+                    <MenuItem Header="上传文件" Command="{Binding UploadCommand}" />
+                    <MenuItem Header="上传文件夹" Command="{Binding UploadFolderCommand}" />
+                  </ContextMenu>
+                </ListBox.ContextMenu>
+                <ListBox.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Border Width="154" Height="172" Margin="7" Padding="10" CornerRadius="12"
+                            Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}"
+                            BorderThickness="1">
+                      <Grid RowDefinitions="112,*,Auto">
+                        <Border CornerRadius="9" Background="{DynamicResource SurfaceBrush}" ClipToBounds="True">
+                          <Grid>
+                            <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="42" Height="42"
+                                  Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  IsVisible="{Binding !HasThumbnail}" />
+                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" IsVisible="{Binding HasThumbnail}" />
+                          </Grid>
+                        </Border>
+                        <StackPanel Grid.Row="1" Margin="0,7,0,0">
+                          <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                     TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding SizeText}" Classes="caption" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="{Binding Tag}" FontSize="9.5" Foreground="{DynamicResource AccentTextBrush}"
+                                     IsVisible="{Binding HasTag}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <StackPanel IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Spacing="10" MaxWidth="360">
+                <Border Width="62" Height="62" CornerRadius="18" Background="{DynamicResource AccentSoftBrush}"
+                        HorizontalAlignment="Center">
+                  <Path Data="{StaticResource IconCloud}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7"
+                        Width="30" Height="30" Stretch="Uniform" />
+                </Border>
+                <TextBlock Text="{Binding CurrentSectionTitle}" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="此位置没有项目，或当前筛选没有匹配结果。" Classes="muted"
+                           TextAlignment="Center" TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Border IsVisible="{Binding IsBusy}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Margin="14" Background="{DynamicResource SurfaceBrush}" CornerRadius="8" Padding="10,6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ProgressBar IsIndeterminate="True" Width="70" Height="4" VerticalAlignment="Center" />
+                  <TextBlock Text="正在加载…" Classes="caption" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+        </Grid>
+        <!-- Transfer page -->
+        <Grid Grid.Row="2" Margin="22,16,22,0" RowDefinitions="Auto,*" IsVisible="{Binding IsTransferView}">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="传输任务" Classes="h1" />
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+                <Button Classes="secondary" Content="下载" Command="{Binding SelectDownloadTabCommand}" />
+                <Button Classes="secondary" Content="上传" Command="{Binding SelectUploadTabCommand}" />
+                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="7" Padding="9,4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding TotalSpeedText}" Classes="caption" Foreground="{DynamicResource AccentTextBrush}" />
+                </Border>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+              <Button Classes="secondary" Content="全部暂停" Command="{Binding PauseAllCommand}" />
+              <Button Classes="secondary" Content="全部继续" Command="{Binding ResumeAllCommand}" />
+              <Button Classes="secondary" Content="重试失败" Command="{Binding RetryFailedCommand}" IsVisible="{Binding HasFailedTransfers}" />
+              <Button Classes="secondary" Content="清理已完成" Command="{Binding ClearFinishedTransfersCommand}" IsVisible="{Binding HasFinishedTransfers}" />
+              <Button Classes="secondary" Content="清空全部" Command="{Binding ClearTransfersCommand}" IsVisible="{Binding HasTransfers}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Grid.Row="1" ColumnDefinitions="*,*">
+            <Border Grid.Column="0" Grid.ColumnSpan="2" Classes="card" Margin="0" Padding="16" IsVisible="{Binding IsDownloadTab}">
+              <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="下载" FontSize="15" FontWeight="SemiBold" />
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="7,2">
+                      <TextBlock Text="{Binding DownloadSummary}" Classes="caption"
+                                 Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="link" Content="清空" Command="{Binding ClearDownloadTransfersCommand}"
+                          IsVisible="{Binding HasDownloads}" />
+                </Grid>
+                <Grid Grid.Row="1">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding DownloadTransfers}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,1,0,0"
+                                  Padding="0,10">
+                            <StackPanel Spacing="5">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{Binding DirectionText}" Classes="caption"
+                                           Margin="8,0,0,0" />
+                              </Grid>
+                              <ProgressBar Value="{Binding Progress}" Height="5" />
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Status}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+                                  <TextBlock Text="速度" Classes="caption" />
+                                  <TextBlock Text="{Binding SpeedText}" Classes="caption" Foreground="{DynamicResource AccentTextBrush}" />
+                                  <Button Classes="link" Content="{Binding PauseButtonText}" Command="{Binding TogglePauseCommand}"
+                                          IsVisible="{Binding CanPause}" />
+                                  <Button Classes="link" Content="重试" Command="{Binding RetryCommand}"
+                                          IsVisible="{Binding CanRetry}" />
+                                </StackPanel>
+                              </Grid>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <TextBlock Text="暂无下载任务" Classes="muted" HorizontalAlignment="Center"
+                             VerticalAlignment="Center" IsVisible="{Binding HasNoDownloads}" />
+                </Grid>
+              </Grid>
+            </Border>
+
+            <Border Grid.Column="0" Grid.ColumnSpan="2" Classes="card" Margin="0" Padding="16" IsVisible="{Binding IsUploadTab}">
+              <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="上传" FontSize="15" FontWeight="SemiBold" />
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="7,2">
+                      <TextBlock Text="{Binding UploadSummary}" Classes="caption"
+                                 Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="link" Content="清空" Command="{Binding ClearUploadTransfersCommand}"
+                          IsVisible="{Binding HasUploads}" />
+                </Grid>
+                <Grid Grid.Row="1">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding UploadTransfers}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,1,0,0"
+                                  Padding="0,10">
+                            <StackPanel Spacing="5">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{Binding DirectionText}" Classes="caption"
+                                           Margin="8,0,0,0" />
+                              </Grid>
+                              <ProgressBar Value="{Binding Progress}" Height="5" />
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Status}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+                                  <TextBlock Text="速度" Classes="caption" />
+                                  <TextBlock Text="{Binding SpeedText}" Classes="caption" Foreground="{DynamicResource AccentTextBrush}" />
+                                  <Button Classes="link" Content="{Binding PauseButtonText}" Command="{Binding TogglePauseCommand}"
+                                          IsVisible="{Binding CanPause}" />
+                                  <Button Classes="link" Content="重试" Command="{Binding RetryCommand}"
+                                          IsVisible="{Binding CanRetry}" />
+                                </StackPanel>
+                              </Grid>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <TextBlock Text="暂无上传任务" Classes="muted" HorizontalAlignment="Center"
+                             VerticalAlignment="Center" IsVisible="{Binding HasNoUploads}" />
+                </Grid>
+              </Grid>
+            </Border>
+          </Grid>
+        </Grid>
+        <!-- Sync page -->
+        <Grid Grid.Row="2" Margin="22,16,22,0" RowDefinitions="Auto,*" IsVisible="{Binding IsSyncView}">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="同步空间" Classes="h1" />
+              <TextBlock Text="{Binding SyncStatus}" Classes="muted" Margin="0,5,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="secondary" Content="立即同步全部" Command="{Binding SyncAllCommand}" IsVisible="{Binding HasSyncFolders}" />
+              <Button Classes="primary" Content="新增同步文件夹" Command="{Binding AddSyncFolderCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Grid.Row="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding SyncFolders}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Classes="card" Margin="0,0,0,10" Padding="18">
+                      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                        <StackPanel Spacing="5">
+                          <TextBlock Text="{Binding LocalPath}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding RemotePath, StringFormat='OneDrive · {0}'}" Classes="caption" TextTrimming="CharacterEllipsis" />
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{Binding DirectionText}" Classes="caption" Foreground="{DynamicResource AccentTextBrush}" />
+                            <TextBlock Text="{Binding IntervalText, StringFormat='每 {0}'}" Classes="caption" />
+                            <TextBlock Text="{Binding LastSyncText, StringFormat='上次：{0}'}" Classes="caption" />
+                          </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                          <Button Classes="secondary" Content="立即同步" Command="{Binding DataContext.SyncNowCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  CommandParameter="{Binding}" />
+                          <Button Classes="secondary" Content="编辑" Command="{Binding DataContext.EditSyncFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  CommandParameter="{Binding}" />
+                          <Button Classes="secondary" Content="移除" Command="{Binding DataContext.RemoveSyncFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  CommandParameter="{Binding}" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Status}" Classes="caption" Margin="0,12,0,0" TextWrapping="Wrap" />
+                        <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" IsIndeterminate="True" Height="3" Margin="0,8,0,0"
+                                     IsVisible="{Binding DataContext.IsSyncRunning, RelativeSource={RelativeSource AncestorType=Window}}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <StackPanel IsVisible="{Binding HasNoSyncFolders}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+              <Border Width="70" Height="70" CornerRadius="20" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                <Path Data="{StaticResource IconCloud}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                      Width="34" Height="34" Stretch="Uniform" />
+              </Border>
+              <TextBlock Text="还没有同步文件夹" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+              <TextBlock Text="选择本地目录和 OneDrive 目录即可建立单向或双向同步。" Classes="muted" TextAlignment="Center" />
+              <Button Classes="primary" Content="新增同步文件夹" Command="{Binding AddSyncFolderCommand}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+        <!-- Storage details page -->
+        <Grid Grid.Row="2" Margin="22,16,22,0" RowDefinitions="Auto,*" IsVisible="{Binding IsStorageView}">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="存储空间" Classes="h1" />
+              <TextBlock Text="{Binding StorageStatus}" Classes="muted" Margin="0,5,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="secondary" Content="刷新分析" Command="{Binding RefreshCommand}" />
+              <Button Classes="primary" Content="在 OneDrive 中管理存储" Command="{Binding ManageStorageCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Grid.Row="1" ColumnDefinitions="1.05*,0.95*" RowDefinitions="Auto,*">
+            <Border Grid.Column="0" Grid.Row="0" Classes="card" Padding="18" Margin="0,0,7,7">
+              <Grid ColumnDefinitions="Auto,*">
+                <Border Width="76" Height="76" CornerRadius="20" Background="{DynamicResource AccentSoftBrush}"
+                        VerticalAlignment="Center">
+                  <Path Data="{StaticResource IconCloud}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                        Width="38" Height="38" Stretch="Uniform" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="18,0,0,0">
+                  <TextBlock Text="{Binding StoragePercentText}" FontSize="28" FontWeight="SemiBold" />
+                  <TextBlock Text="已使用空间" Classes="caption" />
+                  <ProgressBar Value="{Binding StoragePercent}" Height="8" Margin="0,9,0,0" />
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding StorageUsedText}" Classes="secondary" />
+                    <TextBlock Grid.Column="1" Text="{Binding StorageTotalText}" Classes="caption" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                    <TextBlock Text="{Binding StorageRemainingText, StringFormat='剩余 {0}'}" Classes="caption" />
+                    <TextBlock Grid.Column="1" Text="{Binding StorageFileCountText}" Classes="caption" />
+                  </Grid>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border Grid.Column="0" Grid.Row="1" Classes="card" Padding="16" Margin="0,7,7,0">
+              <Grid RowDefinitions="Auto,*">
+                <TextBlock Text="空间组成" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding StoragePlans}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+                          <StackPanel Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="SemiBold" />
+                              <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="secondary" />
+                            </Grid>
+                            <TextBlock Text="{Binding Detail}" Classes="caption" TextWrapping="Wrap" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Grid.RowSpan="2" Classes="card" Padding="16" Margin="7,0,0,0">
+              <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <TextBlock Text="文件占用类型" FontSize="15" FontWeight="SemiBold" />
+                  <ProgressBar Grid.Column="1" IsIndeterminate="True" Width="72" Height="4"
+                               IsVisible="{Binding IsStorageScanning}" VerticalAlignment="Center" />
+                </Grid>
+                <Grid Grid.Row="1">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding StorageCategories}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Margin="0,8">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                              <Border Width="9" Height="9" CornerRadius="3" Background="{Binding Brush}"
+                                      VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12.5"
+                                         Margin="8,0,0,0" />
+                              <TextBlock Grid.Column="2" Text="{Binding SizeText}" Classes="secondary" />
+                            </Grid>
+                            <ProgressBar Value="{Binding Percent}" Height="5" Margin="0,5,0,0" />
+                            <TextBlock Text="{Binding PercentText}" Classes="caption" Margin="0,3,0,0" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                  <TextBlock Text="暂无文件类型分析数据" Classes="muted" HorizontalAlignment="Center"
+                             VerticalAlignment="Center" IsVisible="{Binding !HasStorageCategories}" />
+                </Grid>
+              </Grid>
+            </Border>
+          </Grid>
+        </Grid>
+        <!-- Status bar -->
+        <Border Grid.Row="3" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,1,0,0" Padding="22,6">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding StatusText}" Classes="caption" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
+              <TextBlock Text="原生文件管理" Classes="caption" />
+              <TextBlock Text="{Binding AppVersion}" Classes="caption" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <!-- ============================ INITIALIZING OVERLAY ============================ -->
+    <Border IsVisible="{Binding IsInitializing}" Background="{DynamicResource AppBackgroundBrush}">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+        <Border Width="74" Height="74" CornerRadius="21" Background="{DynamicResource BrandGradientBrush}">
+          <Path Data="{StaticResource IconCloud}" Fill="#FFFFFF" Width="38" Height="38" Stretch="Uniform" />
+        </Border>
+        <TextBlock Text="正在启动 BetterOneDrive" FontSize="15" FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+        <ProgressBar IsIndeterminate="True" Width="200" Height="4" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

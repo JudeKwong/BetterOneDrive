@@ -1,0 +1,110 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
+using BetterOneDrive.Core.Auth;
+using BetterOneDrive.Core.Services;
+using BetterOneDrive.Core.Web;
+using BetterOneDrive.Desktop.Services;
+using BetterOneDrive.UI.Services;
+using BetterOneDrive.UI.ViewModels;
+using BetterOneDrive.UI.Views;
+
+namespace BetterOneDrive.Desktop;
+
+public partial class App : Application
+{
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var paths = new DefaultAppPaths();
+            AppLog.Initialize(paths.LogFile);
+
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+                AppLog.Error("Unhandled application exception.", e.ExceptionObject as Exception);
+
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                AppLog.Error("Unobserved task exception.", e.Exception);
+                e.SetObserved();
+            };
+
+            var settingsStore = new SettingsStore(paths);
+            var initialSettings = settingsStore.Load();
+            var webViewProfile = Path.Combine(paths.DataDirectory, "WebView2");
+
+            IWebAuthProvider authProvider = OperatingSystem.IsWindows()
+                ? new WebView2WebAuthProvider(webViewProfile)
+                : new UnavailableWebAuthProvider();
+
+            var tokenStore = new WebTokenStore(paths, new DpapiTokenProtector());
+            var auth = new WebAuthService(authProvider, tokenStore);
+            HttpClient? httpClient = null;
+            if (!string.IsNullOrWhiteSpace(initialSettings.ProxyUrl)
+                && Uri.TryCreate(initialSettings.ProxyUrl, UriKind.Absolute, out var proxyUri)
+                && proxyUri.Scheme is "http" or "https")
+            {
+                httpClient = new HttpClient(new HttpClientHandler
+                {
+                    Proxy = new WebProxy(proxyUri),
+                    UseProxy = true
+                })
+                {
+                    Timeout = TimeSpan.FromMinutes(30)
+                };
+            }
+
+            var oneDrive = new OneDriveWebClient(auth, httpClient);
+            var dialogs = new DesktopUserDialogService();
+            var previewCache = new PreviewCacheService(initialSettings.PreviewCacheDirectory);
+            IFilePreviewService preview = OperatingSystem.IsWindows()
+                ? new FilePreviewService(oneDrive, previewCache, webViewProfile)
+                : new UnavailableFilePreviewService();
+
+            var viewModel = new MainWindowViewModel(
+                settingsStore,
+                auth,
+                oneDrive,
+                dialogs,
+                preview,
+                previewCache);
+            if (StartupOptions.UploadPaths.Count > 0)
+            {
+                viewModel.QueueStartupUploads(StartupOptions.UploadPaths);
+            }
+
+            var window = new MainWindow { DataContext = viewModel };
+
+            try
+            {
+                window.Icon = new WindowIcon(
+                    AssetLoader.Open(new Uri("avares://BetterOneDrive.Desktop/Assets/BetterOneDrive.png")));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Could not load the window icon.", ex);
+            }
+
+            dialogs.Owner = window;
+            desktop.MainWindow = window;
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+
+            AppLog.Info("BetterOneDrive started. Data directory: " + paths.DataDirectory);
+            AppLog.Info("Authentication mode: browser cookies (WebView2) with native OneDrive file management.");
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+}

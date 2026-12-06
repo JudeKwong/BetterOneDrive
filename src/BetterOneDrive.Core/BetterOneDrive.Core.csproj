@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>BetterOneDrive.Core</RootNamespace>
+  </PropertyGroup>
+
+  <!-- OAuth token storage uses DPAPI on Windows. BetterOneDrive uses a public client app
+       registration with the authorization code + PKCE flow and never embeds a client secret. -->
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隐私说明 - BetterOneDrive</title>
+  <meta name="description" content="BetterOneDrive 隐私说明：不包含遥测、广告或第三方分析 SDK。">
+  <link rel="icon" href="/assets/betteronedrive.ico">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="nav-wrap"><nav class="nav container"><a class="brand" href="/"><img src="/assets/betteronedrive.png" alt="" width="38" height="38"><span>BetterOneDrive</span></a><div class="nav-links"><a href="/">首页</a><a href="https://github.com/JudeKwong/BetterOneDrive">GitHub</a></div></nav></header>
+  <main class="container" style="max-width:900px;padding-top:70px;padding-bottom:90px">
+    <span class="kicker">Privacy</span>
+    <h1 style="font-size:52px;margin-top:12px">隐私说明</h1>
+    <p class="lead">BetterOneDrive 是第三方 Microsoft OneDrive 客户端。本说明描述应用如何处理登录凭据、文件和本地数据。</p>
+    <div class="feature-grid" style="grid-template-columns:1fr">
+      <article class="feature"><h3>登录与凭据</h3><p>登录在 Microsoft 官方页面完成。应用不接触账户密码。网页访问令牌与 Cookie 快照使用 Windows DPAPI 当前用户作用域加密保存在本机数据目录。</p></article>
+      <article class="feature"><h3>文件内容</h3><p>文件内容只在用户设备与 Microsoft 服务之间传输。BetterOneDrive 不运营中转文件服务器，不包含遥测、广告或第三方分析 SDK。</p></article>
+      <article class="feature"><h3>预览缓存</h3><p>预览内容保存在本机可配置缓存目录。应用关闭时会清理本次预览会话缓存，用户也可在设置中手动清理。</p></article>
+      <article class="feature"><h3>日志</h3><p>本地日志仅记录启动、错误类型、会话元数据等诊断信息，不记录 Cookie 值、访问令牌值或文件内容。</p></article>
+      <article class="feature"><h3>第三方服务</h3><p>应用使用 Microsoft OneDrive 官方网页接口与 Microsoft Edge WebView2。使用这些服务时还需遵守 Microsoft 的服务条款和隐私政策。</p></article>
+    </div>
+  </main>
+  <footer class="footer"><div class="container footer-inner"><div class="brand"><img src="/assets/betteronedrive.png" alt="" width="30" height="30"><span>BetterOneDrive</span></div><div class="footer-links"><a href="/">返回首页</a><a href="https://github.com/JudeKwong/BetterOneDrive">GitHub</a></div></div></footer>
+</body>
+</html>

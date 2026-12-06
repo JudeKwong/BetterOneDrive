@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using BetterOneDrive.Core.Models;
+using BetterOneDrive.Core.Web;
+using BetterOneDrive.UI.Services;
+
+namespace BetterOneDrive.Desktop.Services;
+
+internal sealed class CloudFolderPickerWindow : Window
+{
+    private readonly IOneDriveClient _client;
+    private readonly ListBox _folders;
+    private readonly TextBlock _path;
+    private readonly TextBlock _status;
+    private string _currentPath;
+
+    public CloudFolderPickerWindow(IOneDriveClient client, string initialPath)
+    {
+        _client = client;
+        _currentPath = OneDriveWebPaths.Normalize(initialPath);
+        Title = "选择上传到 OneDrive 的文件夹";
+        Width = 560;
+        Height = 560;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        Background = new SolidColorBrush(Color.Parse("#10151D"));
+
+        var title = new TextBlock { Text = "选择上传目标文件夹", FontSize = 18, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White };
+        _path = new TextBlock { Text = string.IsNullOrEmpty(_currentPath) ? "我的文件" : "我的文件 / " + _currentPath.Replace('/', ' '), FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#9FB0C7")), Margin = new Thickness(0, 5, 0, 0) };
+        _folders = new ListBox { Margin = new Thickness(0, 14, 0, 8) };
+        _folders.DoubleTapped += async (_, _) => await OpenSelectedAsync();
+        _status = new TextBlock { Text = "正在加载文件夹…", FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#9FB0C7")) };
+
+        var up = new Button { Content = "↑ 上一级" };
+        up.Click += async (_, _) => await NavigateAsync(OneDriveWebPaths.Parent(_currentPath));
+        var select = new Button { Content = "选择此文件夹", Padding = new Thickness(14, 6) };
+        select.Click += (_, _) => Close(new CloudFolderSelection(_currentPath, string.IsNullOrEmpty(_currentPath) ? "我的文件" : OneDriveWebPaths.LeafName(_currentPath)));
+        var cancel = new Button { Content = "取消", Padding = new Thickness(14, 6) };
+        cancel.Click += (_, _) => Close(null);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { up, select, cancel } };
+
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(22) };
+        root.Children.Add(new StackPanel { Children = { title, _path } });
+        Grid.SetRow(_folders, 1); root.Children.Add(_folders);
+        Grid.SetRow(_status, 2); root.Children.Add(_status);
+        Grid.SetRow(buttons, 3); root.Children.Add(buttons);
+        Content = root;
+        Opened += async (_, _) => await NavigateAsync(_currentPath);
+    }
+
+    private async Task NavigateAsync(string path)
+    {
+        _currentPath = OneDriveWebPaths.Normalize(path);
+        _path.Text = string.IsNullOrEmpty(_currentPath) ? "我的文件" : "我的文件 / " + _currentPath.Replace('/', ' ');
+        _status.Text = "正在加载文件夹…";
+        _folders.ItemsSource = null;
+        try
+        {
+            var children = await _client.GetChildrenAsync(_currentPath);
+            var folders = children.Where(item => item.IsFolder).OrderBy(item => item.Name).ToList();
+            _folders.ItemsSource = folders;
+            _status.Text = folders.Count == 0 ? "此文件夹没有子文件夹" : $"共 {folders.Count} 个子文件夹，双击进入";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "加载失败：" + ex.Message;
+        }
+    }
+
+    private async Task OpenSelectedAsync()
+    {
+        if (_folders.SelectedItem is DriveItem folder)
+        {
+            await NavigateAsync(OneDriveWebPaths.Combine(_currentPath, folder.Name));
+        }
+    }
+}
