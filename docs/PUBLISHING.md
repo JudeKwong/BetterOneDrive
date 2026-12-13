@@ -13,7 +13,7 @@
 
 ```text
 releases/1.0.6/
-├─ BetterOneDrive-1.0.6-windows-x64-singlefile.exe
+├─ BetterOneDrive-1.0.6-windows-x64.exe
 ├─ THIRD-PARTY-NOTICES.md
 └─ licenses/
 ```
@@ -71,7 +71,7 @@ dotnet publish src\BetterOneDrive.Desktop\BetterOneDrive.Desktop.csproj `
 New-Item -ItemType Directory -Path releases\1.0.6 -Force
 Copy-Item `
   "$env:TEMP\BetterOneDrive-publish\1.0.6\BetterOneDrive.Desktop.exe" `
-  "releases\1.0.6\BetterOneDrive-1.0.6-windows-x64-singlefile.exe" `
+  "releases\1.0.6\BetterOneDrive-1.0.6-windows-x64.exe" `
   -Force
 Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.6 -Force
 Copy-Item licenses releases\1.0.6 -Recurse -Force
@@ -91,14 +91,14 @@ Copy-Item licenses releases\1.0.6 -Recurse -Force
 
 ```powershell
 Get-FileHash `
-  releases/1.0.6/BetterOneDrive-1.0.6-windows-x64-singlefile.exe `
+  releases/1.0.6/BetterOneDrive-1.0.6-windows-x64.exe `
   -Algorithm SHA256
 ```
 
 ### 1.0.6（正式版，已发布 GitHub Releases）
 
 ```text
-文件：releases/1.0.6/BetterOneDrive-1.0.6-windows-x64-singlefile.exe
+文件：releases/1.0.6/BetterOneDrive-1.0.6-windows-x64.exe
 大小：45,939,301 字节（约 43.81 MiB）
 SHA256：B5F1C746D93D65C1D23AE7B439C50BC2DB7CE6E8F8B6E8AF88673F8D28864172
 构建：Release / win-x64 / self-contained / single-file
