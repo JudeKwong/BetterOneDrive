@@ -8,10 +8,11 @@
     <Product>BetterOneDrive</Product>
     <Company>BetterOneDrive</Company>
     <Authors>BetterOneDrive contributors</Authors>
-    <VersionPrefix>1.0.4</VersionPrefix>
+    <VersionPrefix>1.0.6</VersionPrefix>
+    <InformationalVersion>1.0.6</InformationalVersion>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <Copyright>Copyright © 2026 BetterOneDrive contributors</Copyright>
+    <Copyright>Copyright 漏 2026 BetterOneDrive contributors</Copyright>
   </PropertyGroup>
 
   <!-- Release builds embed symbols so no loose .pdb files ship (single-file publish safe). -->
@@ -19,3 +20,6 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 </Project>
+
+
+

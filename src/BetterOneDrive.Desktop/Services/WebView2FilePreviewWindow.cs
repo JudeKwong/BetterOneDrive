@@ -44,14 +44,14 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         CanResize = true;
-        Background = new SolidColorBrush(Color.Parse("#10151D"));
+        Background = UiTheme.Background;
 
         var title = new TextBlock
         {
             Text = request.FileName,
             FontSize = 15,
             FontWeight = FontWeight.SemiBold,
-            Foreground = new SolidColorBrush(Color.Parse("#EDF2F9")),
+            Foreground = UiTheme.Text,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         var subtitle = new TextBlock
@@ -64,7 +64,7 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
                 _ => "PDF 预览"
             },
             FontSize = 11.5,
-            Foreground = new SolidColorBrush(Color.Parse("#8FA0B8")),
+            Foreground = UiTheme.Muted,
             Margin = new Thickness(0, 3, 0, 0)
         };
         _titleText = title;
@@ -81,10 +81,11 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
             Children = { headerText, navigation }
         };
-        Grid.SetColumn(navigation, 1);        var header = new Border
+        Grid.SetColumn(navigation, 1);
+        var header = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#18202B")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#27313F")),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(18, 12),
             Child = headerGrid
@@ -95,11 +96,11 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
             SetStatus("无法启动 WebView2 预览。请安装 Microsoft Edge WebView2 Runtime。");
         _host.NavigationCompleted += (_, _) =>
             SetStatus(kind == PreviewMediaKind.Pdf ? "PDF 缓存预览" : "缓存预览");
-_status = new TextBlock
+        _status = new TextBlock
         {
             Text = "正在准备缓存预览…",
             FontSize = 11,
-            Foreground = new SolidColorBrush(Color.Parse("#8FA0B8")),
+            Foreground = UiTheme.Muted,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(18, 0, 0, 0)
         };
@@ -111,7 +112,7 @@ _status = new TextBlock
         };
         if (openWeb is not null)
         {
-            var openButton = new Button { Content = "在 OneDrive 中打开", Padding = new Thickness(14, 6) };
+            var openButton = new Button { Content = "在 OneDrive 中打开", Padding = new Thickness(14, 6), Classes = { "secondary" } };
             openButton.Click += (_, _) => openWeb();
             footerButtons.Children.Add(openButton);
         }
@@ -124,8 +125,8 @@ _status = new TextBlock
         Grid.SetColumn(footerButtons, 1);
         var footer = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#18202B")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#27313F")),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(0, 8),
             Child = footerGrid

@@ -2,20 +2,27 @@
 
 # BetterOneDrive
 
-> 第三方 Microsoft OneDrive 客户端（非官方），默认深色模式。当前交付 **Windows x64**，代码结构为 macOS 与 Android 预留。
+> 第三方 Microsoft OneDrive 客户端（非官方），采用 Liquid Glass 材质与 Emil Kowalski 的设计工程原则，默认跟随系统外观。当前交付 **Windows x64**，代码结构为 macOS 与 Android 预留。
 
-当前版本：**1.0.4**（正式版）。
+当前版本：**1.0.6**（正式版，已发布 GitHub Releases）；上一个稳定版：**1.0.5**。
 
-> UI 设计参考：[ScreenBench](https://screenbench.dev/) 的 Relaydesk 桌面工作台规范（MIT）。
+> 视觉方向参考 [emilkowalski/skills](https://github.com/emilkowalski/skills)：克制的层级、精确的字号与间距、可中断的按压反馈。
+> Liquid Glass 材质参考 [0kzh/glisse](https://github.com/0kzh/glisse)：环境渐变、半透明玻璃与受光边缘。
+> 文件管理界面布局参考 [Arke](https://github.com/Koimsurai/Arke)（AGPL-3.0，仅参考结构与尺寸，未复制源码或素材）。
+> 早期设计规范参考 [ScreenBench](https://screenbench.dev/) 的 Relaydesk 桌面工作台（MIT）。
 
 - 官网：[betteronedrive.JudeKwong.com](https://betteronedrive.JudeKwong.com/)
 - 下载：[GitHub Releases](https://github.com/JudeKwong/BetterOneDrive/releases/latest)
 - 源代码：[GitHub 仓库](https://github.com/JudeKwong/BetterOneDrive)
 
-> **1.0.4 状态**
+> **1.0.6 状态**
 >
+> 1.0.6 正式版整合 Apple 风格界面重做与全新登录系统：新的单列登录界面、独立登录状态机、浏览器账号选择、连接进度、取消和内联重试。
 > 登录仍是 **浏览器 Cookie 登录**：内嵌 Microsoft Edge WebView2 只负责 Microsoft 官方登录页和必要时的会话刷新。
 > 登录完成后，BetterOneDrive 使用 **原生 Avalonia 文件管理器**读写 OneDrive，不把 OneDrive 网页作为主文件界面。
+> 登录窗口会持续检测网页会话；检测到有效会话后自动关闭并进入文件管理器，无需手动点击“完成登录”。
+> 令牌检测使用 WebView2 页面消息桥：登录页主动把 OneDrive 令牌推送给宿主，不再依赖会卡住的 `ExecuteScriptAsync` 轮询。
+> 文件行悬停采用接近 Windows 资源管理器的 30ms 即时反馈，缩略图卡片使用独立内缩和圆角，快速扫过列表时不再出现拖尾。
 >
 > Microsoft Graph 不接受浏览器 Cookie，因此项目使用 Microsoft 官方 OneDrive 网页自身的同源文件接口
 > `https://onedrive.live.com/_api/v2.0`。该接口不是稳定的公开 API，可能随网页更新而变化；
@@ -24,6 +31,9 @@
 ## 核心特性
 
 - **浏览器 Cookie 登录**：WebView2 打开 Microsoft 官方登录页，不接触密码；不需要应用程序 ID、租户或 Entra 注册。
+- **浏览器会话复用**：启动后检测 Chrome、Edge、Brave、Chromium、Vivaldi、Opera、Opera GX 和 Firefox 中的 OneDrive / Microsoft Cookie；检测到账号时在独立登录面板中显示邮箱、浏览器和配置，由你选择“使用此账号”或“登录其他 Microsoft 账户”，不会直接跳到 OneDrive 网页。
+- **可恢复的登录界面**：账号检测、连接、取消、失败重试都在同一面板完成；保留已检测到的账号，不用因为一次失败重新开始。
+- **登录自动完成**：登录窗口持续检测 OneDrive 网页会话，检测到有效令牌与 Cookie 后自动关闭并进入文件管理器，无需手动点击“完成登录”。
 - **原生文件管理**：我的文件、回收站、同步空间和传输任务。
 - **多选与批量操作**：Ctrl / Shift 多选，批量下载、移动、复制、剪切、删除。
 - **资源管理器式操作**：拖拽移动、上传文件/文件夹、右键菜单、剪切/复制/粘贴、重命名、删除、前进/后退和路径跳转。
@@ -44,19 +54,31 @@
 - **网络与更新**：HTTP/HTTPS 代理；检查更新和诊断日志入口位于设置中。
 - **安全存储**：网页令牌与 Cookie 快照使用 Windows DPAPI（当前用户作用域）加密保存。
 
+## 界面与设计
+
+- **外观**：默认跟随系统，浅色/深色主题使用同一组语义色板。
+- **窗口**：无系统标题栏，外层 8px 圆角与 Windows 11 原生圆角对齐；窗口底为不透明环境渐变，避免圆角外露出透明方角。
+- **层次**：内容层保持高不透明度，侧栏与搜索框使用半透明玻璃、受光边和内阴影；正文 13px、表头 10.5px、标题 22–24px。
+- **图标**：按钮与导航使用 [Iconoir](https://github.com/iconoir-icons/iconoir)（MIT）线性图标，统一 1.5px 描边、圆端点和圆角连接。
+- **文件详情**：选中单个文件后通过工具栏“详情”或右键菜单打开独立大窗口，不在普通选中时自动弹出右侧检查器。
+- **登录窗口**：登录页由 Microsoft 官方提供；窗口运行在独立原生消息循环中，避免 Avalonia 原生宿主导致的 WebView2 启动失败；BetterOneDrive 约每秒检测会话状态，登录成功后自动关闭窗口并进入文件管理器。
+
 ## 登录方式（首次使用）
 
-1. 启动 BetterOneDrive，点击“使用 Microsoft 账户登录”。
-2. 应用打开内嵌 Microsoft Edge WebView2 官方登录窗口。
-3. 在 Microsoft 官方页面完成登录（个人账户或工作 / 学校账户）。
-4. 登录完成后读取该网页会话的访问令牌与 Cookie，并使用 DPAPI 加密保存。
-5. 登录窗口自动关闭，进入原生文件管理器。
+1. 启动 BetterOneDrive；如果没有可恢复的已保存会话，应用会自动检测本机主流浏览器的 OneDrive / Microsoft Cookie。
+2. 如果找到账号，登录卡片会显示账号邮箱、浏览器配置和 Cookie 数量：
+   - 点击“使用此账号”验证并复用该浏览器会话；
+   - 点击“登录其他 Microsoft 账户”打开全新的 Microsoft 登录页。
+3. 如果没有找到账号，显示“使用 Microsoft 账户登录”，点击后打开 Microsoft 官方登录页。
+4. 在 Microsoft 官方页面完成登录（个人账户或工作 / 学校账户）。
+5. 登录窗口在后台持续检测网页会话；检测到有效访问令牌与 Cookie 后，自动读取并用 DPAPI 加密保存。
+6. 登录窗口自动关闭，直接进入原生文件管理器；不需要手动点击“完成登录”。
 
 **不需要**：应用程序（客户端）ID、租户、客户端密钥、Entra 应用注册、管理员同意配置。
 
 ## 功能说明
 
-| 功能 | 1.0.4 |
+| 功能 | 1.0.6 |
 | --- | --- |
 | 浏览文件夹 / 面包屑 / 前进后退 | ✅ |
 | 当前目录筛选 / 全局搜索 | ✅ |
@@ -118,7 +140,7 @@ dotnet publish src\BetterOneDrive.Desktop\BetterOneDrive.Desktop.csproj `
   -p:PublishTrimmed=false `
   -p:DebugType=embedded `
   -p:PublishDocumentationFiles=false `
-  -o "$env:TEMP\BetterOneDrive-publish\1.0.4"
+  -o "$env:TEMP\BetterOneDrive-publish\1.0.6"
 ```
 
 发布目录、命名、清理和校验步骤见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。
@@ -141,7 +163,7 @@ BetterOneDrive/
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Windows x64 | ✅ 1.0.4 | 单文件自包含；WebView2 登录；原生文件管理 |
+| Windows x64 | ✅ 1.0.6 | 单文件自包含；WebView2 登录；原生文件管理 |
 | macOS | 🧩 预留 | 复用 Core/UI；需 WKWebView、Keychain 与签名公证 |
 | Android | 🧩 预留 | 复用 Core/UI；需 Android WebView、Keystore 与移动端打包 |
 
@@ -163,4 +185,4 @@ BetterOneDrive 是第三方客户端，**不隶属于 Microsoft**，也未获得
 
 ## 版本
 
-当前版本：`1.0.4`（正式版）。
+当前版本：`1.0.6`（正式版，已发布 GitHub Releases）。

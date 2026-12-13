@@ -33,24 +33,24 @@ internal sealed class ArchivePreviewWindow : Window, INavigationPreviewWindow
         MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         var navigation = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         if (hasPrevious)
         {
-            var previous = new Button { Content = "◀", Padding = new Thickness(9, 5) };
+            var previous = UiTheme.IconButton(IconoirIcons.Back, "上一项");
             previous.Click += (_, _) => { NavigationResult = PreviewNavigationDirection.Previous; Close(); };
             navigation.Children.Add(previous);
         }
         if (hasNext)
         {
-            var next = new Button { Content = "▶", Padding = new Thickness(9, 5) };
+            var next = UiTheme.IconButton(IconoirIcons.Forward, "下一项");
             next.Click += (_, _) => { NavigationResult = PreviewNavigationDirection.Next; Close(); };
             navigation.Children.Add(next);
         }
         if (openWeb is not null)
         {
-            var open = new Button { Content = "在 OneDrive 中打开", Padding = new Thickness(12, 5) };
+            var open = new Button { Content = "在 OneDrive 中打开", Padding = new Thickness(12, 5), Classes = { "secondary" } };
             open.Click += (_, _) => openWeb();
             navigation.Children.Add(open);
         }
@@ -60,16 +60,16 @@ internal sealed class ArchivePreviewWindow : Window, INavigationPreviewWindow
         {
             Children =
             {
-                new TextBlock { Text = request.FileName, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = "ZIP 内容预览 · 只读列表", FontSize = 11.5, Foreground = Brush("#8FA0B8"), Margin = new Thickness(0, 3, 0, 0) }
+                new TextBlock { Text = request.FileName, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = "ZIP 内容预览 · 只读列表", FontSize = 11.5, Foreground = UiTheme.Muted, Margin = new Thickness(0, 3, 0, 0) }
             }
         });
         Grid.SetColumn(navigation, 1);
         header.Children.Add(navigation);
         var headerBorder = new Border
         {
-            Background = Brush("#18202B"),
-            BorderBrush = Brush("#27313F"),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(18, 11),
             Child = header
@@ -79,11 +79,11 @@ internal sealed class ArchivePreviewWindow : Window, INavigationPreviewWindow
         list.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<ArchiveEntryRow>((row, _) =>
             new Grid { ColumnDefinitions = new ColumnDefinitions("*,150,110"), Margin = new Thickness(6, 5), Children =
             {
-                new TextBlock { Text = row.Path, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis },
-                Place(new TextBlock { Text = row.Size, Foreground = Brush("#8FA0B8"), HorizontalAlignment = HorizontalAlignment.Right }, 1),
-                Place(new TextBlock { Text = row.Modified, Foreground = Brush("#8FA0B8"), HorizontalAlignment = HorizontalAlignment.Right }, 2)
+                new TextBlock { Text = row.Path, Foreground = UiTheme.Text, TextTrimming = TextTrimming.CharacterEllipsis },
+                Place(new TextBlock { Text = row.Size, Foreground = UiTheme.Muted, HorizontalAlignment = HorizontalAlignment.Right }, 1),
+                Place(new TextBlock { Text = row.Modified, Foreground = UiTheme.Muted, HorizontalAlignment = HorizontalAlignment.Right }, 2)
             } }, true);
-        _status = new TextBlock { Text = "正在读取压缩包…", FontSize = 11, Foreground = Brush("#8FA0B8"), Margin = new Thickness(18, 0, 0, 10) };
+        _status = new TextBlock { Text = "正在读取压缩包…", FontSize = 11, Foreground = UiTheme.Muted, Margin = new Thickness(18, 0, 0, 10) };
 
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         root.Children.Add(headerBorder);
@@ -134,6 +134,5 @@ internal sealed class ArchivePreviewWindow : Window, INavigationPreviewWindow
         return control;
     }
 
-    private static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
     private sealed record ArchiveEntryRow(string Path, string Size, string Modified);
 }

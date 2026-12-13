@@ -32,22 +32,22 @@ internal sealed class WebDocumentPreviewWindow : Window, INavigationPreviewWindo
         MinHeight = 520;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         var navigation = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
         if (hasPrevious)
         {
-            var previous = new Button { Content = "◀", Padding = new Thickness(9, 5) };
+            var previous = UiTheme.IconButton(IconoirIcons.Back, "上一项");
             previous.Click += (_, _) => { NavigationResult = PreviewNavigationDirection.Previous; Close(); };
             navigation.Children.Add(previous);
         }
         if (hasNext)
         {
-            var next = new Button { Content = "▶", Padding = new Thickness(9, 5) };
+            var next = UiTheme.IconButton(IconoirIcons.Forward, "下一项");
             next.Click += (_, _) => { NavigationResult = PreviewNavigationDirection.Next; Close(); };
             navigation.Children.Add(next);
         }
-        var reload = new Button { Content = "刷新", Padding = new Thickness(10, 5) };
+        var reload = UiTheme.IconButton(IconoirIcons.Refresh, "刷新");
         reload.Click += (_, _) => _host?.Reload();
         navigation.Children.Add(reload);
 
@@ -56,16 +56,16 @@ internal sealed class WebDocumentPreviewWindow : Window, INavigationPreviewWindo
         {
             Children =
             {
-                new TextBlock { Text = request.FileName, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = "Office 在线预览 · 如果要求登录，请在此窗口完成 Microsoft 登录", FontSize = 11.5, Foreground = Brush("#8FA0B8"), Margin = new Thickness(0, 3, 0, 0) }
+                new TextBlock { Text = request.FileName, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, TextTrimming = TextTrimming.CharacterEllipsis },
+                new TextBlock { Text = "Office 在线预览 · 如果要求登录，请在此窗口完成 Microsoft 登录", FontSize = 11.5, Foreground = UiTheme.Muted, Margin = new Thickness(0, 3, 0, 0) }
             }
         });
         Grid.SetColumn(navigation, 1);
         header.Children.Add(navigation);
         var headerBorder = new Border
         {
-            Background = Brush("#18202B"),
-            BorderBrush = Brush("#27313F"),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(18, 11),
             Child = header
@@ -79,14 +79,14 @@ internal sealed class WebDocumentPreviewWindow : Window, INavigationPreviewWindo
         {
             Text = "正在打开 Office 在线预览…",
             FontSize = 11,
-            Foreground = Brush("#8FA0B8"),
+            Foreground = UiTheme.Muted,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(18, 0, 0, 0)
         };
         var footerButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12) };
         if (openWeb is not null)
         {
-            var open = new Button { Content = "在浏览器中打开", Padding = new Thickness(14, 6) };
+            var open = new Button { Content = "在浏览器中打开", Padding = new Thickness(14, 6), Classes = { "secondary" } };
             open.Click += (_, _) => openWeb();
             footerButtons.Children.Add(open);
         }
@@ -94,8 +94,8 @@ internal sealed class WebDocumentPreviewWindow : Window, INavigationPreviewWindo
         Grid.SetColumn(footerButtons, 1);
         var footerBorder = new Border
         {
-            Background = Brush("#18202B"),
-            BorderBrush = Brush("#27313F"),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Child = footer
         };
@@ -147,5 +147,4 @@ internal sealed class WebDocumentPreviewWindow : Window, INavigationPreviewWindo
         }
     }
 
-    private static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
 }

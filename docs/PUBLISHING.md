@@ -3,7 +3,7 @@
 ## 1. 版本
 
 ```text
-版本：1.0.4
+版本：1.0.6
 阶段：正式版
 平台：Windows x64
 类型：单文件、自包含
@@ -12,8 +12,8 @@
 ## 2. 发布目录
 
 ```text
-releases/1.0.4/
-├─ BetterOneDrive-1.0.4-windows-x64-singlefile.exe
+releases/1.0.6/
+├─ BetterOneDrive-1.0.6-windows-x64-singlefile.exe
 ├─ THIRD-PARTY-NOTICES.md
 └─ licenses/
 ```
@@ -46,7 +46,7 @@ dotnet test tests\BetterOneDrive.Core.Tests\BetterOneDrive.Core.Tests.csproj -c 
 
 ```powershell
 $env:TEMP\BetterOneDrive-build
-$env:TEMP\BetterOneDrive-publish\1.0.4
+$env:TEMP\BetterOneDrive-publish\1.0.6
 ```
 
 构建临时目录与发布目录分离；发布完成后清理临时目录。
@@ -62,24 +62,24 @@ dotnet publish src\BetterOneDrive.Desktop\BetterOneDrive.Desktop.csproj `
   -p:PublishTrimmed=false `
   -p:DebugType=embedded `
   -p:PublishDocumentationFiles=false `
-  -o "$env:TEMP\BetterOneDrive-publish\1.0.4"
+  -o "$env:TEMP\BetterOneDrive-publish\1.0.6"
 ```
 
 ## 6. 复制发布产物
 
 ```powershell
-New-Item -ItemType Directory -Path releases\1.0.4 -Force
+New-Item -ItemType Directory -Path releases\1.0.6 -Force
 Copy-Item `
-  "$env:TEMP\BetterOneDrive-publish\1.0.4\BetterOneDrive.Desktop.exe" `
-  "releases\1.0.4\BetterOneDrive-1.0.4-windows-x64-singlefile.exe" `
+  "$env:TEMP\BetterOneDrive-publish\1.0.6\BetterOneDrive.Desktop.exe" `
+  "releases\1.0.6\BetterOneDrive-1.0.6-windows-x64-singlefile.exe" `
   -Force
-Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.4 -Force
-Copy-Item licenses releases\1.0.4 -Recurse -Force
+Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.6 -Force
+Copy-Item licenses releases\1.0.6 -Recurse -Force
 ```
 
 ## 7. 发布清单核对
 
-- [ ] 目录名为 `releases/1.0.4/`。
+- [ ] 目录名为 `releases/1.0.6/`。
 - [ ] EXE 名称包含项目名、版本、平台和类型。
 - [ ] 没有 `session.web`、`session.cookies`、`WebView2/`、`*.log`、预览缓存。
 - [ ] 没有 `obj/`、`bin/`、源码或测试文件。
@@ -91,20 +91,188 @@ Copy-Item licenses releases\1.0.4 -Recurse -Force
 
 ```powershell
 Get-FileHash `
-  releases/1.0.4/BetterOneDrive-1.0.4-windows-x64-singlefile.exe `
+  releases/1.0.6/BetterOneDrive-1.0.6-windows-x64-singlefile.exe `
   -Algorithm SHA256
 ```
 
-本次本地交付记录：
+### 1.0.6（正式版，已发布 GitHub Releases）
 
 ```text
-文件：releases/1.0.4/BetterOneDrive-1.0.4-windows-x64-singlefile.exe
-大小：45,835,129 字节（约 43.71 MiB）
-SHA256：73340B1322F07AC10889564DF6EECD39D13ED781EF8AAD6F3E3137DA741DD9BF
+文件：releases/1.0.6/BetterOneDrive-1.0.6-windows-x64-singlefile.exe
+大小：45,939,301 字节（约 43.81 MiB）
+SHA256：B5F1C746D93D65C1D23AE7B439C50BC2DB7CE6E8F8B6E8AF88673F8D28864172
 构建：Release / win-x64 / self-contained / single-file
-ProductVersion：1.0.4
-验证：Release 构建 0 错误、0 警告；Core 单元测试 40/40 通过；主窗口启动、缓存目录回退和新界面初始化已验证
-未验证：所有账户类型与视频编码的人工交互冒烟测试
+ProductVersion：1.0.6
+验证：Release 构建 0 错误、0 警告；Core 单元测试 40/40 通过；Apple 风格界面重做；浏览器 Cookie 账号检测与账号选择；登录令牌页面消息桥；登录成功自动跳转；文件悬停 30ms 即时反馈；官网与社交预览更新到 1.0.6
+```
+
+### 1.0.6beta16（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta16/BetterOneDrive-1.0.6beta16-windows-x64-singlefile.exe
+大小：45,939,467 字节（约 43.81 MiB）
+SHA256：B0DBE8BE83148CFE6FB914345D25D0A88D93703116880721759B748ABB58CDC4
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta16
+验证：文件行悬停 70ms→30ms，悬停底色对比提高；缩略图卡片独立内缩与圆角，快速扫过列表时减少拖尾；Release 构建 0 错误、0 警告
+未验证：真实鼠标快速扫过列表的人工体感测试（不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta15（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta15/BetterOneDrive-1.0.6beta15-windows-x64-singlefile.exe
+大小：45,939,340 字节（约 43.81 MiB）
+SHA256：7E623747DEB393A470EA882067EF4FA36864E4522CF4AC771249E581AC662D63
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta15
+验证：登录令牌读取从 ExecuteScriptAsync 轮询改为 WebView2 页面消息桥；本地页面桥测试成功返回假令牌；隐藏运行 Microsoft 登录页确认桥可安装；新增导航日志与登录 Cookie 兜底跳转
+未验证：真实可见登录窗口的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta14（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta14/BetterOneDrive-1.0.6beta14-windows-x64-singlefile.exe
+大小：45,939,219 字节（约 43.81 MiB）
+SHA256：061D59EF03862A3798D1E11BF0F3A0AA117114C23477FDE8352FF311C18FE8E9
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta14
+验证：Release 构建 0 错误、0 警告；登录系统整体重做为独立 LoginViewModel + LoginView；浏览器账号选择、连接进度、取消、内联重试与错误恢复均走同一状态机；离屏渲染验证“检测到账号 / 无账号 / 连接中 / 错误”四种状态；用假 Provider 验证检测→选择→登录成功事件；删除旧 WebView2 登录窗口与旧 WebView2WebAuthProvider；保留子进程登录、管理员降权与令牌脚本超时修复
+未验证：真实可见登录窗口的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta13（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta13/BetterOneDrive-1.0.6beta13-windows-x64-singlefile.exe
+大小：45,939,416 字节（约 43.81 MiB）
+SHA256：25B791F5725F2681364A088733C6A43243A2D146C53DA213D911F0AD9AE87F45
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta13
+验证：Release 构建 0 错误、0 警告；管理员主程序通过 runas /trustlevel:0x20000 将登录子进程降为普通权限，已实测子进程控制器创建成功；账号 Cookie 路径已实测 103 个 Cookie 导入且父进程能收到结果；页面令牌脚本增加 3 秒超时，避免登录子进程卡死；单文件最终产物普通权限辅助进程返回 Ok
+未验证：真实可见登录窗口的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta12（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta12/BetterOneDrive-1.0.6beta12-windows-x64-singlefile.exe
+大小：45,939,403 字节（约 43.81 MiB）
+SHA256：54C1EDA9DE5EB420FB84ED57107ECB225E1FF7A4E72A82E814D6323177E8E082
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta12
+验证：Release 构建 0 错误、0 警告；高权限 WebView2 控制器问题定位；该版本子进程仍会在管理员主程序下失败，已被 beta13 取代
+未验证：真实可见登录窗口的人工交互冒烟测试
+```
+
+### 1.0.6beta11（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta11/BetterOneDrive-1.0.6beta11-windows-x64-singlefile.exe
+大小：45,939,361 字节（约 43.81 MiB）
+SHA256：1F95E02BC173FE6D48F3B9C1F395A16CC2D1D917AD9D4F16492CB3C177FA937F
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta11
+验证：Release 构建 0 错误、0 警告；账号登录与“登录其他账户”改为在独立子进程运行 WebView2；单文件版父进程→子进程→控制器创建→导航冒烟测试通过；账号 Cookie 隐藏路径控制器创建及 103 个 Cookie 导入通过
+未验证：真实可见登录窗口的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta10（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta10/BetterOneDrive-1.0.6beta10-windows-x64-singlefile.exe
+大小：45,931,207 字节（约 43.80 MiB）
+SHA256：39E7AE839F8ECDD6CFC82BD74294C6EF5A5D6077570B37CA84F6E522AE88FB2E
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta10
+验证：Release 构建 0 错误、0 警告；启动时不再用 WebView2 静默探测旧配置，避免一次失败污染整个进程；隐藏测试确认真实顺序（检测账号→点击账号）下控制器首次创建成功、103 个 Firefox Cookie 导入成功；该批 Cookie 无有效令牌时自动打开带账号邮箱提示的 Microsoft 登录页补登录，而不是只报 0x80010108
+未验证：真实可见登录窗口的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta9（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta9/BetterOneDrive-1.0.6beta9-windows-x64-singlefile.exe
+大小：45,931,314 字节（约 43.80 MiB）
+SHA256：6E13FA2F2C91FD90E9C0636DA26C5F6179E9721324BEF16876EEB0A8BD0F6234
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta9
+验证：Release 构建 0 错误、0 警告；WebView2 控制器对 RPC_E_DISCONNECTED 与 CO_E_SERVER_EXEC_FAILURE 都重试（最多 4 次）；主配置失败自动使用本进程独立备用配置；启动恢复失败回到账号选择/登录卡片而不是直接报错；单文件版隐藏回归通过（可见窗口样式、暂不显示时控制器创建成功）
+未验证：真实可见登录窗口的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta8（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta8/BetterOneDrive-1.0.6beta8-windows-x64-singlefile.exe
+大小：45,931,266 字节（约 43.80 MiB）
+SHA256：41C5A910DF2AEEEE48B7E3591CC8BC291CE7237E50B62EE6FC7D1331971C0732
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta8
+验证：Release 构建 0 错误、0 警告；登录窗口改为先隐藏创建，WebView2 控制器成功并导航后才显示，避免“弹出后缩回去”；控制器遇到 RPC_E_DISCONNECTED 自动重试 2 次并递增等待；隐藏模式回归测试控制器创建成功；日志确认之前现象是控制器创建失败后清理窗口，不是窗口自身收缩
+未验证：真实可见登录窗口的人工交互冒烟测试（本轮不打开可见窗口，避免打断当前桌面会话）
+```
+
+### 1.0.6beta7（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta7/BetterOneDrive-1.0.6beta7-windows-x64-singlefile.exe
+大小：45,931,288 字节（约 43.80 MiB）
+SHA256：9486E6EAC0DBC7BA883EA4B156F2FB39BADAB1910A913734206DB1CBB7789AC3
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta7
+验证：Release 构建 0 错误、0 警告；登录前检测浏览器账号并显示账号邮箱/浏览器配置，由用户选择“使用此账号”或“登录其他 Microsoft 账户”；本机实测读取 Firefox 账号 zhuzai2985259740@outlook.com（103 个 Microsoft/OneDrive Cookie），未输出 Cookie 值；选择其他账号时清空应用 WebView2 Cookie，并打开 login.live.com 的 Microsoft 登录页，不再落到 OneDrive 首页；原生 STA WebView2 宿主沿用 beta6
+未验证：真实可见登录窗口和账号选择卡片的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）；Chrome/Edge 127+ v20 app-bound Cookie 无法由普通用户进程解密
+```
+
+### 1.0.6beta6（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta6/BetterOneDrive-1.0.6beta6-windows-x64-singlefile.exe
+大小：45,922,958 字节（约 43.79 MiB）
+SHA256：9F575FD0F15F1C1A6BBE0119F4C2BDF607A16B35F6884C6EE4B6A19ACE1A569D
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta6
+验证：Release 构建 0 错误、0 警告；WebView2 改为独立 STA 线程 + 原生 Win32 窗口，实测环境与控制器创建成功（不再使用 Avalonia NativeControlHost）；新增 Chrome/Edge/Brave/Chromium/Vivaldi/Opera/Opera GX/Firefox Cookie 扫描，本机实测读取 Firefox 103 个 Microsoft/OneDrive Cookie 并成功导入 WebView2；登录前先尝试浏览器 Cookie，多浏览器/多配置逐个尝试，失败后打开原生登录窗口；登录会话约每 900ms 检测并自动关闭
+未验证：真实 Microsoft 登录窗口的人工交互冒烟测试（不打开可见窗口，避免打断当前桌面会话）；Chrome/Edge 127+ v20 app-bound Cookie 无法由普通用户进程解密，会自动回退到登录窗口
+```
+
+### 1.0.6beta5（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta5/BetterOneDrive-1.0.6beta5-windows-x64-singlefile.exe
+大小：45,922,937 字节（约 43.79 MiB）
+SHA256：9E8CDD9CAFA5C3978AB3AA0AB112CF9B0D796941B790D83AA1052378726F1D0A
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta5
+说明：首次引入原生 Win32 WebView2 登录宿主与浏览器 Cookie 扫描；仅尝试 Cookie 数量最多的一个配置。已被 beta6 取代，但按保留规则继续保留。
+```
+
+### 1.0.6beta4（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta4/BetterOneDrive-1.0.6beta4-windows-x64-singlefile.exe
+大小：45,907,233 字节（约 43.78 MiB）
+SHA256：26256D38704922E86B0D7CA890F5AD91A9F82E5696D905A55B64FF6AF84F3A49
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta4
+验证：Release 构建 0 错误、0 警告；Core 单元测试 40/40 通过；WebView2 SDK 1.0.4370.26 与 Runtime 158.0.4370.61 匹配；登录窗口持续轮询网页会话（约 900ms），检测到有效令牌与 Cookie 后自动关闭并进入文件管理器；WebView2 宿主等待顶级窗口可见后再创建控制器，并在 Avalonia 子窗口宿主失败时回退到顶级窗口作为控制器父窗口，按宿主屏幕矩形对齐；保留 RPC_E_DISCONNECTED 重试
+未验证：浅色/深色主题下的截图级视觉核对；真实 Microsoft 登录流程的人工交互冒烟测试（避免打断当前桌面会话）
+```
+
+> **Beta 保留规则**：`releases/` 下的 Beta/迭代版本只增不删；只有发布正式版，或用户明确要求删除时，才允许清理对应 Beta 目录。Beta 不上传远端。
+
+上一次稳定版本地交付记录（1.0.5）：
+
+```text
+文件：releases/1.0.5/BetterOneDrive-1.0.5-windows-x64-singlefile.exe
+大小：45,863,206 字节（约 43.73 MiB）
+SHA256：999CA9CA18320D8C14C2BAEB33A1754DE0387C0FEE8C80CC4D8B06A2889BBDB8
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.5
+验证：Release 构建 0 错误、0 警告；Core 单元测试 40/40 通过；界面已按 Liquid Glass 方向重做——环境渐变底色、半透明侧栏与内容玻璃、顶部受光边、内阴影、玻璃搜索框、中性选中态、48px 标题行与 13px 侧栏字号；窗口改为不透明渐变底、8px 圆角与 Windows 11 DWM 圆角对齐，并通过 DWM 移除原生矩形边框，避免圆角外露透明方角；设置窗口与文件详情窗口同步改用渐变底与玻璃卡片；按钮与导航图标换为 Iconoir（MIT）线性图标，统一 1.5px 描边与圆端点；按钮加入 120ms 按压位移、悬停背景过渡和键盘焦点边框；文件详情独立大窗口、刷新入口、目录预加载与缓存容错保留
+未验证：浅色/深色主题下的截图级视觉核对（本轮未打断当前桌面会话执行）；登录页在真实退出登录后的视觉核对（会破坏用户会话，未执行）；所有账户类型与视频编码的人工交互冒烟测试
 ```
 
 ## 9. 清理临时产物
@@ -112,7 +280,7 @@ ProductVersion：1.0.4
 确认发布文件已复制后，只清理本次构建的临时目录：
 
 ```powershell
-Remove-Item "$env:TEMP\BetterOneDrive-publish\1.0.4" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:TEMP\BetterOneDrive-publish\1.0.6" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
@@ -126,7 +294,7 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 
 - Beta / 迭代版本：**不上传远端**。
 - 正式版本：才上传完整的多平台、多类型资产。
-- 当前 1.0.4 正式版发布到 GitHub Releases。
+- 当前 1.0.6 正式版发布到 GitHub Releases。
 - 官网部署到 Cloudflare Workers 静态站点：https://betteronedrive.JudeKwong.com/
 
 ## 11. 版本记录
@@ -148,3 +316,18 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 | 1.0.2 | 2026-12-06 | Windows x64 | 基于 ScreenBench Relaydesk 规范重设计主界面、主题 tokens、导航、卡片和设置/分享/版本/同步/用户详情窗口 |
 | 1.0.3 | 2026-12-06 | Windows x64 | 关闭窗口到系统托盘默认改为关闭；已有用户手动设置保持不变 |
 | 1.0.4 | 2026-12-06 | Windows x64 | 目录预加载改为 8 路并发和两层预热，默认 64、最高 128；恢复顶部可编辑文件夹路径栏 |
+| 1.0.5 | 2026-12-12 | Windows x64 | 按 Apple 设计语言重做界面（布局参考 Arke）：浅色/深色/跟随系统外观、Apple 开关与分组设置窗口、重做文件列表与缩略图视图、右侧信息检查器、重做登录页/传输/同步/存储页面和警告框；固定顶部路径与操作栏，操作按钮右置并在无选择时禁用 |
+| 1.0.6 | 2026-12-13 | Windows x64 | 正式版：Apple 风格界面重做；全新登录系统与浏览器账号选择；WebView2 页面消息桥自动检测登录；文件悬停 30ms 即时反馈；发布 GitHub Release 与官网 |
+| 1.0.6beta16 | 2026-12-13 | Windows x64 | 文件悬停动画收紧：70ms→30ms、提高悬停底色对比；缩略图卡片独立内缩与圆角，减少快速扫过列表时的拖尾；仅本地，不上传远端 |
+| 1.0.6beta15 | 2026-12-12 | Windows x64 | 修复登录成功后不自动跳转：令牌检测改为页面消息桥，移除会在登录页卡住的 ExecuteScriptAsync 轮询；登录页仍停留 login.live.com 时用 FedAuth/RPSSecAuth 兜底导航到 OneDrive；增加导航诊断日志；仅本地，不上传远端 |
+| 1.0.6beta14 | 2026-12-12 | Windows x64 | 登录系统整体重做：独立 LoginViewModel 状态机 + 单列 Apple 风格 LoginView；账号选择、连接进度、取消、内联重试统一；移除旧 WebView2 登录窗口与旧 Provider；保留子进程/降权/脚本超时修复；仅本地，不上传远端 |
+| 1.0.6beta13 | 2026-12-12 | Windows x64 | 管理员主程序通过 runas /trustlevel 将登录子进程降权，解决高权限 WebView2 E_ACCESSDENIED/RPC；令牌脚本 3 秒超时；账号 Cookie 路径与“登录其他账户”统一；仅本地，不上传远端 |
+| 1.0.6beta12 | 2026-12-12 | Windows x64 | 定位高权限 WebView2 控制器失败并引入子进程降权方案；该版本仍不完整，已被 beta13 取代；仅本地，不上传远端 |
+| 1.0.6beta11 | 2026-12-12 | Windows x64 | 登录 WebView2 移入独立子进程，修复主窗口消息循环下控制器 RPC_E_DISCONNECTED；账号与“登录其他账户”统一走该路径；仅本地，不上传远端 |
+| 1.0.6beta10 | 2026-12-12 | Windows x64 | 跳过启动时 WebView2 静默探测，避免失败污染进程；账号 Cookie 无令牌时转 Microsoft 登录页补登录；仅本地，不上传远端 |
+| 1.0.6beta9 | 2026-12-12 | Windows x64 | WebView2 控制器双重错误重试、备用配置回退；启动恢复失败回到账号选择；仅本地，不上传远端 |
+| 1.0.6beta8 | 2026-12-12 | Windows x64 | 修复登录窗口“弹出后缩回去”：控制器成功并导航后才显示窗口，RPC_E_DISCONNECTED 自动重试；仅本地，不上传远端 |
+| 1.0.6beta7 | 2026-12-12 | Windows x64 | 登录前浏览器账号选择：显示账号/浏览器配置，使用此账号或登录其他；登录其他强制 Microsoft 登录页并清空应用 WebView2 Cookie；仅本地，不上传远端 |
+| 1.0.6beta6 | 2026-12-12 | Windows x64 | 原生 Win32/STA WebView2 登录宿主；浏览器 Cookie 扫描（Chrome/Edge/Brave/Chromium/Vivaldi/Opera/Firefox）；多配置 Cookie 自动复用；仅本地，不上传远端 |
+| 1.0.6beta5 | 2026-12-12 | Windows x64 | 首次引入原生 WebView2 宿主与浏览器 Cookie 扫描（单配置）；仅本地，不上传远端 |
+| 1.0.6beta4 | 2026-12-12 | Windows x64 | 修复 Avalonia 内嵌浏览器启动：等待顶级窗口可见后再创建 WebView2 控制器；子窗口宿主失败时回退到顶级窗口并按宿主矩形对齐；登录会话持续自动检测保留；仅本地，不上传远端 |

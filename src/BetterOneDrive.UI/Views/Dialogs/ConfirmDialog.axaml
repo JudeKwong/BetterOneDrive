@@ -1,14 +1,15 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="BetterOneDrive.UI.Views.Dialogs.ConfirmDialog"
-        Width="460" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBackgroundBrush}">
-  <Border Padding="26,22">
+        Width="420" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource PaperBrush}">
+  <Border Padding="24,22" BorderBrush="{DynamicResource PaperBorderBrush}" BorderThickness="1">
     <StackPanel Spacing="18">
-      <TextBlock x:Name="MessageText" Classes="body" TextWrapping="Wrap" LineHeight="20" />
+      <TextBlock x:Name="MessageText" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}"
+                 TextWrapping="Wrap" LineHeight="19" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button Classes="secondary" Content="取消" Click="OnCancelClick" IsCancel="True" />
-        <Button x:Name="ConfirmButton" Classes="primary" Click="OnConfirmClick" IsDefault="True" />
+        <Button Classes="secondary" Content="取消" Click="OnCancelClick" IsCancel="True" MinWidth="72" />
+        <Button x:Name="ConfirmButton" Classes="primary" Click="OnConfirmClick" IsDefault="True" MinWidth="72" />
       </StackPanel>
     </StackPanel>
   </Border>

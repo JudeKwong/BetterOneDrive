@@ -1,0 +1,317 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="clr-namespace:BetterOneDrive.UI.Services"
+             x:Class="BetterOneDrive.UI.Views.LoginView">
+
+  <UserControl.Styles>
+    <Style Selector="Border.login-card">
+      <Setter Property="Background" Value="{DynamicResource GlassContentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="24" />
+      <Setter Property="BoxShadow" Value="0 26 70 0 #24000000" />
+    </Style>
+
+    <Style Selector="Border.account-row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.14" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.14" />
+        </Transitions>
+      </Setter>
+    </Style>
+
+    <Style Selector="ListBox.account-list">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style Selector="ListBox.account-list > ListBoxItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+
+    <Style Selector="ListBox.account-list > ListBoxItem /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="15" />
+    </Style>
+
+    <Style Selector="ListBox.account-list > ListBoxItem:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="ListBox.account-list > ListBoxItem:selected">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <Style Selector="ListBox.account-list > ListBoxItem:pointerover Border.account-row">
+      <Setter Property="Background" Value="{DynamicResource GlassHoverBrush}" />
+    </Style>
+
+    <Style Selector="ListBox.account-list > ListBoxItem:selected Border.account-row">
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <Style Selector="Border.browser-badge">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="CornerRadius" Value="19" />
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+    </Style>
+
+    <Style Selector="Button.login-primary">
+      <Setter Property="Height" Value="44" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <Style Selector="Button.login-secondary">
+      <Setter Property="Height" Value="42" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <Style Selector="TextBlock.login-title">
+      <Setter Property="FontSize" Value="30" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LineHeight" Value="36" />
+    </Style>
+
+    <Style Selector="TextBlock.login-subtitle">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="LineHeight" Value="21" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style Selector="Border.login-error">
+      <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid>
+    <!-- A single quiet sheet: the eye lands on the account, not on decoration. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Width="448" MaxWidth="448" Margin="28,26,28,34"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="0">
+
+        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+          <Image Source="avares://BetterOneDrive.UI/Assets/Logo.png" Width="30" Height="30" />
+          <StackPanel VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="BetterOneDrive" FontSize="14" FontWeight="SemiBold" />
+            <TextBlock Text="原生 OneDrive 文件管理器" Classes="caption2" />
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Margin="0,24,0,0" Text="登录 OneDrive" Classes="login-title"
+                   HorizontalAlignment="Center" TextAlignment="Center" />
+        <TextBlock Margin="0,8,0,0" MaxWidth="390" TextAlignment="Center"
+                   Text="使用这台电脑上已有的 Microsoft 账号，或打开 Microsoft 官方登录页。"
+                   Classes="login-subtitle" />
+
+        <Border Margin="0,24,0,0" Classes="login-card">
+          <StackPanel Margin="26,24,26,22">
+
+            <!-- Detecting: one sentence, one progress line, no skeleton theatre. -->
+            <StackPanel IsVisible="{Binding ShowDetecting}" Spacing="14">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Width="32" Height="32" CornerRadius="16"
+                        Background="{DynamicResource AccentSoftBrush}">
+                  <Path Data="{x:Static icons:IconoirIcons.Search}"
+                        Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7"
+                        Width="15" Height="15" Stretch="Uniform"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="正在查找浏览器账号" FontSize="14" FontWeight="SemiBold" />
+                  <TextBlock Text="Chrome、Edge、Firefox 和 Chromium 浏览器" Classes="caption2" />
+                </StackPanel>
+              </StackPanel>
+              <ProgressBar IsIndeterminate="True" Height="3" />
+              <TextBlock Text="只会读取账号名称与登录状态，不会上传 Cookie。"
+                         Classes="caption2" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Ready with detected accounts: select a row, then one primary action. -->
+            <StackPanel IsVisible="{Binding ShowAccounts}" Spacing="0">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="在这台电脑上找到" FontSize="13" FontWeight="SemiBold" />
+                  <TextBlock Text="选择一个账号继续" Classes="caption2" />
+                </StackPanel>
+                <Border Grid.Column="1" Margin="0,0,4,0" Padding="8,3" CornerRadius="8"
+                        Background="{DynamicResource SurfaceAltBrush}" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding AccountCountLabel}" Classes="caption2" />
+                </Border>
+                <Button Grid.Column="2" Classes="icon" Width="28" Height="28"
+                        Command="{Binding RefreshCommand}" ToolTip.Tip="重新检测浏览器账号"
+                        AutomationProperties.Name="重新检测浏览器账号">
+                  <Path Data="{x:Static icons:IconoirIcons.Refresh}"
+                        Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.6"
+                        Width="13" Height="13" Stretch="Uniform" />
+                </Button>
+              </Grid>
+
+              <ListBox Classes="account-list" Margin="0,12,0,0" MaxHeight="214"
+                       ItemsSource="{Binding Accounts}"
+                       SelectedItem="{Binding SelectedAccount, Mode=TwoWay}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Border Classes="account-row">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="browser-badge" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Initial}" FontSize="14" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource AccentBrush}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center" Spacing="3">
+                          <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
+                                     TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding Detail}" Classes="caption2"
+                                     TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Border Grid.Column="2" Width="20" Height="20" CornerRadius="10"
+                                Background="{DynamicResource AccentBrush}"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding IsSelected}">
+                          <Path Data="{x:Static icons:IconoirIcons.Check}"
+                                Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="2.2"
+                                Width="10" Height="10" Stretch="Uniform"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <Button Margin="0,10,0,0" Classes="primary login-primary"
+                      Command="{Binding ContinueCommand}"
+                      IsEnabled="{Binding HasSelectedAccount}"
+                      AutomationProperties.Name="使用此账号">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Data="{x:Static icons:IonIcons.CloudFilled}"
+                        Fill="{DynamicResource PrimaryTextBrush}" Width="16" Height="16"
+                        Stretch="Uniform" />
+                  <TextBlock Text="{Binding ContinueLabel}" FontSize="13" FontWeight="SemiBold" />
+                </StackPanel>
+              </Button>
+
+              <Grid Margin="0,14,0,10" ColumnDefinitions="*,Auto,*">
+                <Border Height="1" Background="{DynamicResource BorderSoftBrush}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Margin="12,0" Text="或" Classes="caption2" />
+                <Border Grid.Column="2" Height="1" Background="{DynamicResource BorderSoftBrush}"
+                        VerticalAlignment="Center" />
+              </Grid>
+
+              <Button Classes="secondary login-secondary" Command="{Binding MicrosoftAccountCommand}"
+                      AutomationProperties.Name="登录其他 Microsoft 账户">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Data="{x:Static icons:IconoirIcons.Open}"
+                        Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="1.7"
+                        Width="14" Height="14" Stretch="Uniform" />
+                  <TextBlock Text="登录其他 Microsoft 账户" FontSize="13" FontWeight="SemiBold" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <!-- Ready without a detected account: explain the absence, then offer the one action. -->
+            <StackPanel IsVisible="{Binding ShowEmptyState}" Spacing="0">
+              <StackPanel Spacing="10" HorizontalAlignment="Center">
+                <Border Width="44" Height="44" CornerRadius="22"
+                        Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                  <Path Data="{x:Static icons:IonIcons.CloudFilled}"
+                        Fill="{DynamicResource AccentBrush}" Width="23" Height="23"
+                        Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="没有找到已登录的浏览器账号" FontSize="14" FontWeight="SemiBold"
+                           TextAlignment="Center" />
+                <TextBlock Text="这不会影响登录。Microsoft 官方窗口会引导你完成账户验证。"
+                           Classes="caption2" TextAlignment="Center" TextWrapping="Wrap"
+                           MaxWidth="320" />
+              </StackPanel>
+
+              <Button Margin="0,20,0,0" Classes="primary login-primary"
+                      Command="{Binding MicrosoftAccountCommand}"
+                      AutomationProperties.Name="使用 Microsoft 账户登录">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Data="{x:Static icons:IonIcons.CloudFilled}"
+                        Fill="{DynamicResource PrimaryTextBrush}" Width="16" Height="16"
+                        Stretch="Uniform" />
+                  <TextBlock Text="使用 Microsoft 账户登录" FontSize="13" FontWeight="SemiBold" />
+                </StackPanel>
+              </Button>
+
+              <Button Margin="0,10,0,0" Classes="ghost" Height="32"
+                      HorizontalAlignment="Center" Command="{Binding RefreshCommand}"
+                      Content="重新检测浏览器账号" FontSize="12" />
+            </StackPanel>
+
+            <!-- Connecting: the only place with a progress line, and it can be cancelled. -->
+            <StackPanel IsVisible="{Binding ShowBusy}" Spacing="0">
+              <Border Width="44" Height="44" CornerRadius="22"
+                      Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                <Path Data="{x:Static icons:IonIcons.CloudFilled}"
+                      Fill="{DynamicResource AccentBrush}" Width="23" Height="23"
+                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Margin="0,14,0,0" Text="{Binding BusyTitle}" FontSize="16"
+                         FontWeight="SemiBold" TextAlignment="Center" />
+              <TextBlock Margin="0,7,0,0" Text="{Binding BusyDetail}" Classes="caption"
+                         TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340"
+                         HorizontalAlignment="Center" />
+              <ProgressBar IsIndeterminate="True" Margin="0,18,0,0" Height="3" />
+              <Button Margin="0,16,0,0" Classes="ghost" Height="32"
+                      HorizontalAlignment="Center" Command="{Binding CancelCommand}"
+                      Content="取消登录" FontSize="12" />
+            </StackPanel>
+
+            <!-- Error stays in place; the account list and actions remain available. -->
+            <Border Margin="0,18,0,0" Classes="login-error" IsVisible="{Binding ShowError}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Path Data="{x:Static icons:IconoirIcons.Warning}"
+                      Stroke="{DynamicResource DangerBrush}" StrokeThickness="1.7" Fill="Transparent"
+                      Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Top"
+                      Margin="0,1,0,0" />
+                <TextBlock Grid.Column="1" Margin="10,0,10,0" Text="{Binding ErrorMessage}"
+                           Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                           TextWrapping="Wrap" LineHeight="18" />
+                <Button Grid.Column="2" Classes="caption" Padding="4,0" VerticalAlignment="Top"
+                        Command="{Binding RetryCommand}" Content="重试" FontSize="12"
+                        Foreground="{DynamicResource DangerBrush}" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Margin="0,18,0,0" Orientation="Horizontal" Spacing="7"
+                    HorizontalAlignment="Center">
+          <Path Data="{x:Static icons:IconoirIcons.Lock}"
+                Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
+                Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" />
+          <TextBlock Text="登录由 Microsoft 官方页面完成 · BetterOneDrive 不会上传密码或令牌"
+                     Classes="caption2" TextAlignment="Center" />
+        </StackPanel>
+
+        <TextBlock Margin="0,10,0,0" Text="BetterOneDrive 是第三方客户端 · 不隶属于 Microsoft"
+                   Classes="caption2" HorizontalAlignment="Center" Opacity="0.7" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

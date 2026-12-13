@@ -4,7 +4,7 @@
 
 | 平台 | 状态 | 文件管理方式 |
 | --- | --- | --- |
-| Windows x64 | ✅ 1.0.4 | WebView2 登录 + 原生 Avalonia 文件管理器 |
+| Windows x64 | ✅ 1.0.6 | WebView2 登录 + 原生 Avalonia 文件管理器 |
 | macOS | 🧩 预留 | 计划 WKWebView 登录 + 原生 UI |
 | Android | 🧩 预留 | 计划 Android WebView 登录 + 原生 UI |
 
@@ -13,6 +13,7 @@
 ### 已实现
 
 - 使用 Microsoft Edge WebView2 打开 Microsoft 官方 OneDrive 登录页。
+- 登录面板会先检测 Chrome、Edge、Firefox 等浏览器中的 Microsoft 账号，再让你选择复用或登录其他账号。
 - 登录后读取官方页面自己的 `Identity.OAuth` 网页令牌与 Cookie。
 - 网页令牌与 Cookie 快照使用 Windows DPAPI `CurrentUser` 加密保存到 `session.web`。
 - 原生文件管理器：

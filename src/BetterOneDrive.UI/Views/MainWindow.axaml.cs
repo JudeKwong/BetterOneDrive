@@ -6,11 +6,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Web;
+using BetterOneDrive.UI.Services;
 using BetterOneDrive.UI.ViewModels;
 
 namespace BetterOneDrive.UI.Views;
@@ -39,6 +41,7 @@ public partial class MainWindow : Window
     protected override async void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        NativeWindowChrome.Apply(this);
         if (ViewModel is { } viewModel)
         {
             await viewModel.InitializeAsync();
@@ -97,6 +100,84 @@ public partial class MainWindow : Window
         {
             AppLog.Info("Tray icon setup failed: " + ex.GetType().Name);
         }
+    }
+
+    private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.Source is Control source &&
+            (source is Button || source is TextBox ||
+             source.FindAncestorOfType<Button>() is not null ||
+             source.FindAncestorOfType<TextBox>() is not null))
+        {
+            return;
+        }
+
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximizedState();
+            e.Handled = true;
+            return;
+        }
+
+        BeginMoveDrag(e);
+    }
+
+    private void OnMinimizeWindowClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+        e.Handled = true;
+    }
+
+    private void OnMaximizeWindowClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        ToggleMaximizedState();
+        e.Handled = true;
+    }
+
+    private void OnCloseWindowClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        Close();
+        e.Handled = true;
+    }
+
+    private void ToggleMaximizedState()
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty)
+        {
+            UpdateWindowFrame();
+        }
+        if (change.Property == WindowStateProperty && MaximizeRestoreIcon is not null)
+        {
+            MaximizeRestoreIcon.Data = Geometry.Parse(WindowState == WindowState.Maximized
+                ? "M112 176 H336 V400 H112 Z M176 112 H400 V336"
+                : "M120 120 H392 V392 H120 Z");
+        }
+    }
+
+    /// <summary>
+    /// The window is one glass sheet; its radius follows the native Windows 11 frame (8 px)
+    /// so the rounded content and the DWM corner cannot leave a transparent square edge.
+    /// A maximized window fills the work area, so it drops the radius and hairline.
+    /// </summary>
+    private void UpdateWindowFrame()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        WindowFrame.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(8);
+        WindowFrame.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+        NativeWindowChrome.Apply(this);
     }
 
     private void ShowFromTray()

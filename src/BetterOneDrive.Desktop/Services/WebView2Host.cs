@@ -25,6 +25,8 @@ internal sealed class WebView2Host : NativeControlHost
     private CoreWebView2Environment? _environment;
     private CoreWebView2Controller? _controller;
     private IntPtr _hwnd;
+    private bool _initializationStarted;
+    private bool _usingRootParent;
 
     public WebView2Host(string userDataFolder)
     {
@@ -171,8 +173,23 @@ internal sealed class WebView2Host : NativeControlHost
             throw new InvalidOperationException($"Could not create the WebView2 host window (Win32 error {error}).");
         }
 
-        _ = CreateWebViewAsync();
+        // The controller itself waits until this child's top-level window is visible;
+        // starting here keeps initialization alive even if Loaded never fires for a
+        // detached/offscreen host.
+        StartInitialization();
+
         return new PlatformHandle(_hwnd, "HWND");
+    }
+
+    private void StartInitialization()
+    {
+        if (_initializationStarted)
+        {
+            return;
+        }
+
+        _initializationStarted = true;
+        _ = CreateWebViewAsync();
     }
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)
@@ -229,10 +246,29 @@ internal sealed class WebView2Host : NativeControlHost
     {
         try
         {
+            await WaitForVisibleHostAsync().ConfigureAwait(true);
+
             _environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder)
                 .ConfigureAwait(true);
-            _controller = await _environment.CreateCoreWebView2ControllerAsync(_hwnd)
-                .ConfigureAwait(true);
+
+            try
+            {
+                AppLog.Info("WebView2 runtime: " + CoreWebView2Environment.GetAvailableBrowserVersionString());
+            }
+            catch (Exception ex)
+            {
+                AppLog.Info("WebView2 runtime version could not be read: " + ex.GetType().Name);
+            }
+
+            try
+            {
+                _controller = await CreateControllerWithRetryAsync().ConfigureAwait(true);
+            }
+            catch (COMException ex) when (ex.HResult == unchecked((int)0x80010108))
+            {
+                _controller = await CreateRootParentControllerAsync(_environment)
+                    .ConfigureAwait(true);
+            }
 
             _controller.DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 18, 32);
             _controller.BoundsMode = CoreWebView2BoundsMode.UseRasterizationScale;
@@ -319,6 +355,79 @@ internal sealed class WebView2Host : NativeControlHost
         }
     }
 
+    private async Task WaitForVisibleHostAsync()
+    {
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            if (_hwnd != IntPtr.Zero
+                && IsWindow(_hwnd)
+                && IsWindowVisible(_hwnd)
+                && TopLevel.GetTopLevel(this) is Window { IsVisible: true })
+            {
+                // Let Avalonia finish the show/layout pass that owns the parent HWND.
+                await Task.Delay(300).ConfigureAwait(true);
+                var parent = GetParent(_hwnd);
+                var root = GetAncestor(_hwnd, 2);
+                AppLog.Info(
+                    $"WebView2 host window is visible; hwnd=0x{_hwnd.ToInt64():X}, parent=0x{parent.ToInt64():X}, root=0x{root.ToInt64():X}, parentVisible={IsWindowVisible(parent)}, rootVisible={IsWindowVisible(root)}.");
+                return;
+            }
+
+            await Task.Delay(50).ConfigureAwait(true);
+        }
+
+        AppLog.Info("WebView2 host visibility wait timed out; trying to create the controller anyway.");
+    }
+
+    private async Task<CoreWebView2Controller> CreateControllerWithRetryAsync()
+    {
+        var environment = _environment
+            ?? throw new InvalidOperationException("The WebView2 environment is not initialized.");
+
+        Exception? lastError = null;
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                AppLog.Info(
+                    $"WebView2 controller attempt {attempt}: hwnd=0x{_hwnd.ToInt64():X}, valid={IsWindow(_hwnd)}, parent=0x{GetParent(_hwnd).ToInt64():X}, root=0x{GetAncestor(_hwnd, 2).ToInt64():X}.");
+                return await environment.CreateCoreWebView2ControllerAsync(_hwnd)
+                    .ConfigureAwait(true);
+            }
+            catch (COMException ex) when (ex.HResult == unchecked((int)0x80010108))
+            {
+                // The runtime occasionally starts its browser process while a previous
+                // controller/profile is still shutting down. A short retry avoids a
+                // permanent sign-in failure in that window.
+                lastError = ex;
+                AppLog.Info($"WebView2 controller attempt {attempt} disconnected; retrying.");
+                if (attempt < 3)
+                {
+                    await Task.Delay(500).ConfigureAwait(true);
+                }
+            }
+        }
+
+        throw lastError ?? new InvalidOperationException("Could not create the WebView2 controller.");
+    }
+
+    private async Task<CoreWebView2Controller> CreateRootParentControllerAsync(
+        CoreWebView2Environment environment)
+    {
+        var root = GetAncestor(_hwnd, 2);
+        if (root == IntPtr.Zero || root == _hwnd || !IsWindow(root))
+        {
+            throw new InvalidOperationException("The host window has no valid top-level ancestor.");
+        }
+
+        AppLog.Info(
+            $"WebView2 child-parent controller failed; retrying with the top-level window 0x{root.ToInt64():X}.");
+        var controller = await environment.CreateCoreWebView2ControllerAsync(root)
+            .ConfigureAwait(true);
+        _usingRootParent = true;
+        return controller;
+    }
+
     private void UpdateBounds(Size size)
     {
         if (_controller is null)
@@ -327,10 +436,28 @@ internal sealed class WebView2Host : NativeControlHost
         }
 
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        _controller.RasterizationScale = scale;
+
+        if (_usingRootParent)
+        {
+            var root = GetAncestor(_hwnd, 2);
+            if (root != IntPtr.Zero && GetWindowRect(_hwnd, out var rect))
+            {
+                var origin = new POINT { X = rect.Left, Y = rect.Top };
+                if (ScreenToClient(root, ref origin))
+                {
+                    _controller.Bounds = new System.Drawing.Rectangle(
+                        origin.X,
+                        origin.Y,
+                        Math.Max(1, rect.Right - rect.Left),
+                        Math.Max(1, rect.Bottom - rect.Top));
+                    return;
+                }
+            }
+        }
+
         var width = Math.Max(1, (int)Math.Ceiling(size.Width));
         var height = Math.Max(1, (int)Math.Ceiling(size.Height));
-
-        _controller.RasterizationScale = scale;
         _controller.Bounds = new System.Drawing.Rectangle(0, 0, width, height);
     }
 
@@ -358,6 +485,37 @@ internal sealed class WebView2Host : NativeControlHost
 
     [DllImport("user32.dll")]
     private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetParent(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    private static extern bool ScreenToClient(IntPtr hWnd, ref POINT point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr GetModuleHandle(string? lpModuleName);

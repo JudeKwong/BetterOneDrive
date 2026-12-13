@@ -19,26 +19,55 @@ internal sealed class PreviewCacheService : IPreviewCacheService, IDisposable
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "BetterOneDrive",
             "PreviewCache");
-        var resolvedRoot = ResolveRoot(configuredRoot);
         var sessionName = "session-" + Environment.ProcessId + "-" + Guid.NewGuid().ToString("N");
-        var resolvedSession = Path.Combine(resolvedRoot, sessionName);
-        try
+
+        // A locked-down profile or a stale ACL must never stop the whole application from
+        // starting: try the configured location, then the profile and temp locations.
+        var candidates = new List<string>();
+        void AddCandidate(string? path)
         {
-            Directory.CreateDirectory(resolvedSession);
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Could not create the configured preview cache directory; using the temporary directory.", ex);
-            resolvedRoot = Path.Combine(
-                Path.GetTempPath(),
-                "BetterOneDrive",
-                "PreviewCache-" + Environment.ProcessId);
-            resolvedSession = Path.Combine(resolvedRoot, sessionName);
-            Directory.CreateDirectory(resolvedSession);
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                candidates.Add(path);
+            }
         }
 
-        RootDirectory = resolvedRoot;
-        SessionDirectory = resolvedSession;
+        AddCandidate(ResolveRoot(configuredRoot));
+        AddCandidate(DefaultRootDirectory);
+        AddCandidate(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "BetterOneDrive",
+            "PreviewCache-" + Environment.ProcessId));
+        AddCandidate(Path.Combine(
+            Path.GetTempPath(),
+            "BetterOneDrive",
+            "PreviewCache-" + Environment.ProcessId));
+        AddCandidate(Path.Combine(AppContext.BaseDirectory, "PreviewCache"));
+
+        foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var session = Path.Combine(candidate, sessionName);
+            try
+            {
+                Directory.CreateDirectory(session);
+                RootDirectory = candidate;
+                SessionDirectory = session;
+                return;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Info($"Preview cache directory unavailable '{candidate}': {ex.GetType().Name}");
+            }
+        }
+
+        // All candidates failed. Keep the window available; previews that need the cache will
+        // simply report the usual per-file error instead of the process dying before startup.
+        RootDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "BetterOneDrive",
+            "PreviewCache-" + Environment.ProcessId);
+        SessionDirectory = Path.Combine(RootDirectory, sessionName);
+        AppLog.Error("No writable preview cache directory was found; preview caching is disabled for this run.");
     }
     public string RootDirectory { get; }
 
@@ -58,18 +87,25 @@ internal sealed class PreviewCacheService : IPreviewCacheService, IDisposable
 
             long total = 0;
             var count = 0;
-            foreach (var file in Directory.EnumerateFiles(RootDirectory, "*", SearchOption.AllDirectories))
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
+                foreach (var file in Directory.EnumerateFiles(RootDirectory, "*", SearchOption.AllDirectories))
                 {
-                    total += new FileInfo(file).Length;
-                    count++;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        total += new FileInfo(file).Length;
+                        count++;
+                    }
+                    catch (IOException)
+                    {
+                        // A file may disappear while the preview session is closing.
+                    }
                 }
-                catch (IOException)
-                {
-                    // A file may disappear while the preview session is closing.
-                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Info("Could not inspect the preview cache: " + ex.GetType().Name);
             }
 
             return new PreviewCacheInfo(RootDirectory, total, count);
@@ -96,8 +132,15 @@ internal sealed class PreviewCacheService : IPreviewCacheService, IDisposable
                 }
             }
 
-            Directory.CreateDirectory(SessionDirectory);
-            AppLog.Info("Preview cache cleared.");
+            try
+            {
+                Directory.CreateDirectory(SessionDirectory);
+                AppLog.Info("Preview cache cleared.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Info("Could not recreate the preview cache directory: " + ex.GetType().Name);
+            }
         }
         finally
         {

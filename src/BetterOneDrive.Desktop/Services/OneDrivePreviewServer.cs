@@ -546,7 +546,7 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
             ? "<audio id=\"content\" controls autoplay></audio>"
             : string.Empty;
         var videoControls = session.Kind == PreviewMediaKind.Video
-            ? "<button id=\"play\" type=\"button\">▶</button><input id=\"seek\" type=\"range\" min=\"0\" max=\"1000\" value=\"0\"><span id=\"time\">0:00</span>"
+            ? "<button id=\"play\" type=\"button\" aria-label=\"播放\"><svg viewBox=\"0 0 512 512\" style=\"fill:currentColor;stroke:none\"><path id=\"playPath\" d=\"M133 440a35.37 35.37 0 0 1-17.5-4.67c-12-6.8-19.46-20-19.46-34.33V111c0-14.37 7.46-27.53 19.46-34.33a35.13 35.13 0 0 1 35.77.45l247.85 148.36a36 36 0 0 1 0 61l-247.89 148.4A35.5 35.5 0 0 1 133 440\"/></svg></button><input id=\"seek\" type=\"range\" min=\"0\" max=\"1000\" value=\"0\"><span id=\"time\">0:00</span>"
             : string.Empty;
         var title = WebUtility.HtmlEncode(session.FileName);
         var html = """
@@ -557,47 +557,47 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
               <meta name="viewport" content="width=device-width,initial-scale=1">
               <title>__TITLE__</title>
               <style>
-                :root { color-scheme: dark; --accent:#5b9bf8; }
+                :root { color-scheme: dark; --accent:#0A84FF; --surface:rgba(28,28,30,.82); --line:rgba(255,255,255,.14); --muted:#98989D; }
                 * { box-sizing: border-box; }
-                html, body { margin:0; height:100%; overflow:hidden; background:#0b1220; color:#d9e2f0; font-family:"Segoe UI",sans-serif; }
+                html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#FFF; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif; }
                 body { display:flex; flex-direction:column; }
-                #toolbar { height:48px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px; background:#18202b; border-bottom:1px solid #27313f; }
-                #toolbar button { border:0; border-radius:7px; background:#263140; color:#d9e2f0; padding:6px 11px; cursor:pointer; }
-                #toolbar button:hover { background:#334155; }
-                #seek { flex:1; accent-color:var(--accent); }
-                #time { min-width:86px; text-align:right; font-size:12px; color:#9fb0c7; }
-                #stage { position:relative; flex:1; min-height:0; overflow:hidden; cursor:grab; touch-action:none; background:#0b1220; }
+                #toolbar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); height:52px; display:flex; align-items:center; gap:6px; padding:7px 10px; z-index:20; border:1px solid var(--line); border-radius:26px; background:var(--surface); box-shadow:0 10px 34px rgba(0,0,0,.34); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4); transition:opacity .2s ease, transform .2s ease; }
+                #toolbar.hidden { opacity:0; pointer-events:none; transform:translateX(-50%) translateY(8px); }
+                #toolbar button { width:36px; height:36px; display:flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:50%; background:transparent; color:#FFF; cursor:pointer; transition:background .15s ease; }
+                #toolbar button:hover { background:rgba(255,255,255,.14); }
+                #toolbar svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:32; stroke-linecap:round; stroke-linejoin:round; }
+                #seek { flex:1; min-width:120px; accent-color:var(--accent); }
+                #time { min-width:82px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted); padding-right:5px; }
+                #stage { position:relative; flex:1; min-height:0; overflow:hidden; cursor:grab; touch-action:none; background:#000; }
                 #content { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) translate(var(--tx,0px),var(--ty,0px)) scale(var(--scale,1)); transform-origin:center center; user-select:none; -webkit-user-drag:none; }
                 img#content { max-width:100%; max-height:100%; }
                 video#content { width:100%; height:100%; object-fit:contain; background:#000; }
-                #audio-wrap { display:none; flex:1; align-items:center; justify-content:center; padding:32px; }
+                #audio-wrap { display:none; flex:1; align-items:center; justify-content:center; padding:32px; background:#000; }
                 #audio-wrap audio { width:min(720px,90vw); }
                 body[data-kind="audio"] #toolbar, body[data-kind="audio"] #stage { display:none; }
                 body[data-kind="audio"] #audio-wrap { display:flex; }
                 body[data-kind="image"] #video-only { display:none; }
                 body[data-kind="image"] #seek, body[data-kind="image"] #time, body[data-kind="image"] #play { display:none; }
-                #status { position:absolute; left:14px; bottom:14px; padding:6px 9px; border-radius:7px; background:#18202b; color:#9fb0c7; font-size:11px; }
+                #status { position:absolute; left:16px; bottom:86px; padding:7px 11px; border-radius:11px; background:rgba(28,28,30,.72); border:1px solid var(--line); color:var(--muted); font-size:11px; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
                 #stage:active { cursor:grabbing; }
-                body[data-kind="video"] #toolbar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:min(720px,calc(100vw - 40px)); height:48px; z-index:20; border-radius:12px; background:#E618202B; border:1px solid #334155; transition:opacity .2s ease; }
-                body[data-kind="video"] #toolbar.hidden { opacity:0; pointer-events:none; }
-                .side-nav { position:fixed; top:50%; transform:translateY(-50%); width:52px; height:52px; padding:0; display:flex; align-items:center; justify-content:center; opacity:0; border:0; border-radius:50%; background:transparent; color:#FFFFFF; font-size:28px; line-height:1; cursor:pointer; z-index:10; text-shadow:0 1px 5px #000000CC; transition:opacity .15s ease, transform .15s ease; }
-                .side-nav:hover { opacity:.9; transform:translateY(-50%) scale(1.08); }
-                #navPrev { left:12px; }
-                #navNext { right:12px; }
+                .side-nav { position:fixed; top:50%; transform:translateY(-50%); width:68px; height:68px; padding:0; display:flex; align-items:center; justify-content:center; opacity:0; border:0; border-radius:50%; background:transparent; color:#FFF; cursor:pointer; z-index:12; transition:opacity .16s ease, transform .16s ease; }
+                .side-nav svg { width:34px; height:34px; fill:none; stroke:currentColor; stroke-width:32; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 6px rgba(0,0,0,.8)); }
+                .side-nav.visible, .side-nav:hover { opacity:.92; transform:translateY(-50%) scale(1.06); }
+                #navPrev { left:14px; }
+                #navNext { right:14px; }
               </style>
             </head>
             <body data-kind="__KIND__">
               <div id="toolbar">
-                <button id="zoomOut" type="button">−</button>
-                <button id="zoomIn" type="button">+</button>
-                <button id="reset" type="button">适应</button>
+                <button id="zoomOut" type="button" aria-label="缩小"><svg viewBox="0 0 512 512"><path d="M400 256H112"/></svg></button>
+                <button id="zoomIn" type="button" aria-label="放大"><svg viewBox="0 0 512 512"><path d="M256 112v288M112 256h288"/></svg></button>
+                <button id="reset" type="button" aria-label="适应窗口"><svg viewBox="0 0 512 512"><path d="M432 320v112H320M421.8 421.77 304 304M80 192V80h112M90.2 90.23 208 208M320 80h112v112M421.77 90.2 304 208M192 432H80V320M90.23 421.8 208 304"/></svg></button>
                 <span id="video-only">__VIDEO_CONTROLS__</span>
               </div>
               <div id="stage">__MEDIA_ELEMENT__<div id="status"></div></div>
               <div id="audio-wrap">__AUDIO_ELEMENT__</div>
-              <button id="navPrev" class="side-nav" type="button" aria-label="上一张">‹</button>
-              <button id="navNext" class="side-nav" type="button" aria-label="下一张">›</button>
-              <script>
+              <button id="navPrev" class="side-nav" type="button" aria-label="上一张"><svg viewBox="0 0 512 512"><path d="M328 112 184 256l144 144"/></svg></button>
+              <button id="navNext" class="side-nav" type="button" aria-label="下一张"><svg viewBox="0 0 512 512"><path d="m184 112 144 144-144 144"/></svg></button>              <script>
                 const mediaUrl = "__MEDIA_URL__";
                 const kind = "__KIND__";
                 const content = document.getElementById("content");
@@ -634,10 +634,15 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                 }
                 navPrev?.addEventListener("click", () => postNavigation("bod-prev"));
                 navNext?.addEventListener("click", () => postNavigation("bod-next"));
+                document.addEventListener("pointermove", (event) => {
+                  navPrev?.classList.toggle("visible", event.clientX < 120);
+                  navNext?.classList.toggle("visible", event.clientX > window.innerWidth - 120);
+                }, { passive: true });
                 document.addEventListener("keydown", (event) => {
                   if (event.key === "ArrowLeft" && hasPrevious) { event.preventDefault(); postNavigation("bod-prev"); }
                   if (event.key === "ArrowRight" && hasNext) { event.preventDefault(); postNavigation("bod-next"); }
-                });                function centerZoom(factor) {
+                });
+                function centerZoom(factor) {
                   if (!stage) return;
                   const rect = stage.getBoundingClientRect();
                   zoomAt(factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
@@ -685,14 +690,14 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                   };
                   content.addEventListener("timeupdate", updateTime);
                   content.addEventListener("loadedmetadata", updateTime);
-                  content.addEventListener("play", () => { if (play) play.textContent = "❚❚"; });
-                  content.addEventListener("pause", () => { if (play) play.textContent = "▶"; });
+                  content.addEventListener("play", () => { if (play) { play.setAttribute("aria-label", "暂停"); const path = document.getElementById("playPath"); if (path) path.setAttribute("d", "M208 432h-48a16 16 0 0 1-16-16V96a16 16 0 0 1 16-16h48a16 16 0 0 1 16 16v320a16 16 0 0 1-16 16M352 432h-48a16 16 0 0 1-16-16V96a16 16 0 0 1 16-16h48a16 16 0 0 1 16 16v320a16 16 0 0 1-16 16"); } });
+                  content.addEventListener("pause", () => { if (play) { play.setAttribute("aria-label", "播放"); const path = document.getElementById("playPath"); if (path) path.setAttribute("d", "M133 440a35.37 35.37 0 0 1-17.5-4.67c-12-6.8-19.46-20-19.46-34.33V111c0-14.37 7.46-27.53 19.46-34.33a35.13 35.13 0 0 1 35.77.45l247.85 148.36a36 36 0 0 1 0 61l-247.89 148.4A35.5 35.5 0 0 1 133 440"); } });
                   play?.addEventListener("click", togglePlay);
                   seek?.addEventListener("input", () => {
                     if (content.duration && seek) content.currentTime = Number(seek.value) / 1000 * content.duration;
                   });
                 }
-                if (kind === "video") {
+                if (kind !== "audio") {
                   const toolbar = document.getElementById("toolbar");
                   let hideTimer = 0;
                   const scheduleHide = () => {
@@ -711,7 +716,8 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                   });
                   toolbar?.addEventListener("pointerleave", scheduleHide);
                   showControls();
-                }                function togglePlay() {
+                }
+                function togglePlay() {
                   if (kind !== "video" || !content) return;
                   if (content.paused) content.play().catch(() => { if (status) status.textContent = "点击后按播放键开始"; });
                   else content.pause();

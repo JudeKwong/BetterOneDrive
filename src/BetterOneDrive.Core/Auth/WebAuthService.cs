@@ -29,7 +29,39 @@ public sealed class WebAuthService : IWebAccessTokenProvider, IDisposable
 
     public bool IsAvailable => _provider.IsAvailable;
 
+    public bool CanDetectBrowserAccounts => _provider is IBrowserAccountProvider;
+
     public bool IsSignedIn => _session is { IsUsable: true };
+
+    public Task<IReadOnlyList<BrowserAccount>> DetectBrowserAccountsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return _provider is IBrowserAccountProvider browserProvider
+            ? browserProvider.DetectAccountsAsync(cancellationToken)
+            : Task.FromResult<IReadOnlyList<BrowserAccount>>([]);
+    }
+
+    public async Task SignInWithBrowserAccountAsync(
+        BrowserAccount account,
+        CancellationToken cancellationToken = default)
+    {
+        if (_provider is not IBrowserAccountProvider browserProvider)
+        {
+            throw new CookieLoginException("当前平台不支持复用浏览器登录账号。");
+        }
+
+        var session = await browserProvider
+            .SignInWithAccountAsync(account, cancellationToken)
+            .ConfigureAwait(false);
+        if (!session.IsUsable)
+        {
+            throw new CookieLoginException("检测到的浏览器账号已失效，请使用 Microsoft 账户登录。");
+        }
+
+        await _store.SaveAsync(session, cancellationToken).ConfigureAwait(false);
+        _session = session;
+        AppLog.Info($"Signed in with the detected {account.Browser} account.");
+    }
 
     public async Task<bool> TryRestoreAsync(CancellationToken cancellationToken = default)
     {
@@ -46,17 +78,13 @@ public sealed class WebAuthService : IWebAccessTokenProvider, IDisposable
             return false;
         }
 
-        var restored = await _provider.RestoreAsync(cancellationToken);
-        if (restored is null || !restored.IsUsable)
-        {
-            _session = null;
-            return false;
-        }
-
-        await _store.SaveAsync(restored, cancellationToken);
-        _session = restored;
-        AppLog.Info("Restored OneDrive web session from the embedded browser profile.");
-        return true;
+        // Do not start WebView2 just to probe the old profile during startup. A failed
+        // controller creation can leave the browser runtime unusable for the rest of the
+        // process; the account picker/login will create it when the user actually chooses.
+        _session = null;
+        AppLog.Info(
+            "No saved encrypted session. Skipped the silent WebView2 profile probe; the browser account picker will be shown.");
+        return false;
     }
 
     public async Task SignInAsync(CancellationToken cancellationToken = default)

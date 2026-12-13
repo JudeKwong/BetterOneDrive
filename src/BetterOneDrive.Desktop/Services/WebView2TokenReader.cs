@@ -28,6 +28,45 @@ internal static class WebView2TokenReader
         })()
         """;
 
+    /// <summary>
+    /// Injected once per document. It pushes the token to the native host instead of waiting for
+    /// ExecuteScriptAsync, which can stall while Microsoft's login page is navigating.
+    /// </summary>
+    public const string BridgeScript = """
+        (() => {
+          if (window.__betterOneDriveAuthBridge) return;
+          window.__betterOneDriveAuthBridge = true;
+
+          const readToken = () => {
+            try {
+              for (const key of Object.keys(localStorage)) {
+                if (!key.startsWith('Identity.OAuth.')) continue;
+                if (!key.toLowerCase().includes('https://api.onedrive.com')) continue;
+                const raw = localStorage.getItem(key);
+                if (!raw) continue;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed.value !== 'string' || parsed.value.length === 0) continue;
+                return { token: parsed.value, expiration: parsed.expiration || 0 };
+              }
+            } catch {}
+            return null;
+          };
+
+          const push = () => {
+            const token = readToken();
+            if (!token) return;
+            try {
+              if (window.chrome && window.chrome.webview) {
+                window.chrome.webview.postMessage(token);
+              }
+            } catch {}
+          };
+
+          push();
+          setInterval(push, 900);
+        })();
+        """;
+
     public static WebAuthSession? TryParse(string? json)
     {
         if (string.IsNullOrWhiteSpace(json) || json == "null")

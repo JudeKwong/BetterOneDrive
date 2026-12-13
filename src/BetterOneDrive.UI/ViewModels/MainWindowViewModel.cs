@@ -51,7 +51,6 @@ public sealed class MainWindowViewModel : ObservableObject
     private bool _disposed;
     private bool _isInitializing = true;
     private bool _isSignedIn;
-    private bool _isLoginBusy;
     private bool _isBusy;
     private bool _isPreviewing;
     private bool _isStorageScanning;
@@ -62,7 +61,6 @@ public sealed class MainWindowViewModel : ObservableObject
     private long _storageFileCount;
     private string _storageStatus = "尚未分析";
     private bool _isDarkTheme = true;
-    private string? _loginError;
     private string? _errorText;
     private string _statusText = "准备就绪";
     private string _searchText = string.Empty;
@@ -75,7 +73,12 @@ public sealed class MainWindowViewModel : ObservableObject
     private long _quotaTotal;
     private DriveItemViewModel? _selectedItem;
     private readonly ConcurrentDictionary<string, IReadOnlyList<DriveItem>> _folderCache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly SemaphoreSlim _prefetchGate = new(8, 8);
+    private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<DriveItem>>>> _folderLoads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentQueue<string> _folderCacheOrder = new();
+    private readonly object _prefetchSync = new();
+    private CancellationTokenSource? _prefetchCts;
+    private int _folderCacheEpoch;
+    private const int MaxFolderCacheEntries = 256;
     private readonly List<(string Id, string Name)> _clipboardItems = [];
     private readonly List<DriveItemViewModel> _selectedItems = [];
     private readonly Stack<string> _backHistory = [];
@@ -107,6 +110,9 @@ public sealed class MainWindowViewModel : ObservableObject
         _storageUsage = new StorageUsageService(client);
         _folderSync = new FolderSyncService(client);
 
+        Login = new LoginViewModel(auth);
+        Login.SignedIn += OnLoginSignedIn;
+
         Items = [];
         SelectedItems = [];
         SyncFolders = [];
@@ -120,25 +126,11 @@ public sealed class MainWindowViewModel : ObservableObject
         Breadcrumbs = [];
         NavItems =
         [
-            new NavItemViewModel(
-                FilesSection,
-                "我的文件",
-                Geometry.Parse("M3,6 C3,4.9 3.9,4 5,4 L9.2,4 L11.4,6 L19,6 C20.1,6 21,6.9 21,8 L21,17 C21,18.1 20.1,19 19,19 L5,19 C3.9,19 3,18.1 3,17 Z")),
-            new NavItemViewModel(
-                RecycleSection,
-                "回收站",
-                Geometry.Parse("M4,6 L20,6 M9,6 L9,3 L15,3 L15,6 M6,6 L7,21 L17,21 L18,6 M10,10 L10,17 M14,10 L14,17")),
-            new NavItemViewModel(
-                SyncSection,
-                "同步空间",
-                Geometry.Parse("M4,7 L20,7 M15,2 L20,7 L15,12 M20,17 L4,17 M9,12 L4,17 L9,22")),
-            new NavItemViewModel(
-                TransferSection,
-                "传输任务",
-                Geometry.Parse("M4,7 L20,7 M15,2 L20,7 L15,12 M20,17 L4,17 M9,12 L4,17 L9,22")),
+            new NavItemViewModel(FilesSection, "我的文件", IconoirIcons.FolderOpen),
+            new NavItemViewModel(RecycleSection, "回收站", IconoirIcons.Trash),
+            new NavItemViewModel(SyncSection, "同步空间", IconoirIcons.Swap),
+            new NavItemViewModel(TransferSection, "传输任务", IconoirIcons.Time),
         ];
-
-        SignInCommand = new AsyncRelayCommand(SignInAsync);
         LogoutCommand = new AsyncRelayCommand(LogoutAsync);
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
         UploadCommand = new AsyncRelayCommand(UploadAsync);
@@ -210,7 +202,7 @@ public sealed class MainWindowViewModel : ObservableObject
         ShowUserDetailsCommand = new AsyncRelayCommand(ShowUserDetailsAsync);
     }
 
-    public AsyncRelayCommand SignInCommand { get; }
+    public LoginViewModel Login { get; }
     public AsyncRelayCommand LogoutCommand { get; }
     public AsyncRelayCommand RefreshCommand { get; }
     public AsyncRelayCommand UploadCommand { get; }
@@ -317,20 +309,6 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public bool IsSignedOut => !IsSignedIn;
 
-    public bool IsLoginBusy
-    {
-        get => _isLoginBusy;
-        private set
-        {
-            if (SetProperty(ref _isLoginBusy, value))
-            {
-                OnPropertyChanged(nameof(IsNotLoginBusy));
-            }
-        }
-    }
-
-    public bool IsNotLoginBusy => !IsLoginBusy;
-
     public bool IsBusy
     {
         get => _isBusy;
@@ -348,20 +326,6 @@ public sealed class MainWindowViewModel : ObservableObject
         get => _isDarkTheme;
         private set => SetProperty(ref _isDarkTheme, value);
     }
-
-    public string? LoginError
-    {
-        get => _loginError;
-        private set
-        {
-            if (SetProperty(ref _loginError, value))
-            {
-                OnPropertyChanged(nameof(HasLoginError));
-            }
-        }
-    }
-
-    public bool HasLoginError => !string.IsNullOrWhiteSpace(LoginError);
 
     public string? ErrorText
     {
@@ -448,13 +412,14 @@ public sealed class MainWindowViewModel : ObservableObject
     public bool HasSelection => _selectedItems.Count > 0 || SelectedItem is not null;
     public int SelectedCount => _selectedItems.Count > 0 ? _selectedItems.Count : SelectedItem is null ? 0 : 1;
     public bool HasMultipleSelection => _selectedItems.Count > 1;
+    public bool IsSingleSelection => SelectedCount == 1;
     public bool HasSelectedFiles => GetSelectedTargets().Any(item => item.IsFile);
     public bool CanModifySelected => HasSelection && _currentSectionKey == FilesSection && !_isSearchResults;
     public bool IsFileSelected => SelectedItem is { IsFile: true } || GetSelectedTargets().Any(item => item.IsFile);
     public bool CanRestoreSelected => HasSelection && _currentSectionKey == RecycleSection;
     public bool IsFavoriteSelected => SelectedItem?.IsFavorite == true;
     public string FavoriteButtonText => IsFavoriteSelected ? "取消收藏" : "收藏";
-    public string SelectionSummary => SelectedCount > 1 ? $"已选择 {SelectedCount} 项" : SelectedItem?.Name ?? "未选择";
+    public string SelectionSummary => SelectedCount > 1 ? $"已选择 {SelectedCount} 项" : SelectedItem?.Name ?? "未选择项目";
 
     public string AccountName
     {
@@ -674,7 +639,7 @@ public async Task InitializeAsync()
                 _settings.PreloadFolderCount = 64;
             }
 
-            IsDarkTheme = !string.Equals(_settings.Theme, "Light", StringComparison.OrdinalIgnoreCase);
+            IsDarkTheme = ResolveDarkTheme(_settings.Theme);
             IsGridView = string.Equals(_settings.ViewMode, "grid", StringComparison.OrdinalIgnoreCase);
             _client.BandwidthLimitKBps = Math.Max(0, _settings.BandwidthLimitKBps);
             LoadSyncFolders();
@@ -691,7 +656,8 @@ public async Task InitializeAsync()
 
             if (!_auth.IsAvailable)
             {
-                LoginError = "当前平台无法使用 Microsoft Edge WebView2 登录。";
+                Login.SetUnavailable("当前系统无法使用 Microsoft 登录。");
+                StatusText = "无法登录";
                 return;
             }
 
@@ -700,6 +666,9 @@ public async Task InitializeAsync()
             {
                 IsSignedIn = true;
                 await LoadDriveAsync();
+                // Reveal the shell as soon as the account is ready; restoring the last
+                // section (storage analysis, sync folders) continues in place.
+                IsInitializing = false;
                 await SelectSectionAsync(
                     _settings.LastSection is TransferSection or StorageSection or RecycleSection or SyncSection
                         ? _settings.LastSection
@@ -709,12 +678,16 @@ public async Task InitializeAsync()
             else
             {
                 StatusText = "请登录 Microsoft 账户";
+                // Reveal the new login surface immediately; browser-account detection runs in
+                // the background and updates the same panel when it finishes.
+                IsInitializing = false;
+                await Login.InitializeAsync();
             }
         }
         catch (Exception ex)
         {
             AppLog.Error("Could not initialize the native OneDrive file manager.", ex);
-            LoginError = UserFacingError.From(ex);
+            await Login.ShowStartupErrorAsync(UserFacingError.From(ex));
             IsSignedIn = false;
             StatusText = "登录会话恢复失败";
         }
@@ -845,7 +818,7 @@ public async Task InitializeAsync()
             IsBusy = false;
         }
 
-        _folderCache.Clear();
+        ClearFolderCache();
         await LoadSectionAsync();
     }
 
@@ -1150,39 +1123,22 @@ public async Task InitializeAsync()
             await NavigateToAsync(path);
         }
     }
-    private async Task SignInAsync()
+    private async void OnLoginSignedIn(object? sender, EventArgs e)
     {
-        if (IsLoginBusy)
-        {
-            return;
-        }
-
-        IsLoginBusy = true;
-        LoginError = null;
-        ErrorText = null;
-        StatusText = "正在打开 Microsoft 登录页面…";
         try
         {
-            await _auth.SignInAsync();
             IsSignedIn = true;
+            StatusText = "已登录，正在加载 OneDrive…";
             await LoadDriveAsync();
             await SelectSectionAsync(FilesSection);
             await FlushStartupUploadsAsync();
-        }
-        catch (OperationCanceledException)
-        {
-            LoginError = "登录已取消。";
-            StatusText = "未登录";
+            StatusText = "准备就绪";
         }
         catch (Exception ex)
         {
-            AppLog.Error("Microsoft browser sign-in failed.", ex);
-            LoginError = UserFacingError.From(ex);
-            StatusText = "登录失败";
-        }
-        finally
-        {
-            IsLoginBusy = false;
+            AppLog.Error("Login succeeded but the drive could not be loaded.", ex);
+            SetError(UserFacingError.From(ex));
+            StatusText = "已登录，但加载文件失败";
         }
     }
 
@@ -1204,9 +1160,21 @@ public async Task InitializeAsync()
         }
 
         IsBusy = true;
+        string? cleanupError = null;
         try
         {
-            await _auth.SignOutAsync();
+            try
+            {
+                await _auth.SignOutAsync();
+            }
+            catch (Exception ex)
+            {
+                // The encrypted token is already cleared before the provider runs. Never keep
+                // the shell signed in just because the browser profile cleanup failed.
+                AppLog.Info("Sign-out cleanup failed: " + ex.Message);
+                cleanupError = "本机登录已清除，但浏览器配置清理未完成。";
+            }
+
             IsSignedIn = false;
             _allItems.Clear();
             Items.Clear();
@@ -1219,6 +1187,11 @@ public async Task InitializeAsync()
             StatusText = "已退出登录";
             OnPropertyChanged(nameof(IsEmpty));
             OnPropertyChanged(nameof(HasItems));
+            await Login.InitializeAsync(forceRefresh: true);
+            if (cleanupError is not null)
+            {
+                SetError(cleanupError);
+            }
         }
         catch (Exception ex)
         {
@@ -1249,6 +1222,7 @@ public async Task InitializeAsync()
             return;
         }
 
+        ClearFolderCache();
         await LoadSectionAsync();
     }
     private async Task UploadAsync()
@@ -1319,7 +1293,7 @@ public async Task InitializeAsync()
         IsBusy = true;
         try
         {
-            _folderCache.Clear();
+            ClearFolderCache();
             await _client.CreateFolderAsync(CurrentFolderPath, name!.Trim());
             StatusText = $"已创建文件夹 {name.Trim()}";
             await LoadSectionAsync();
@@ -1413,7 +1387,7 @@ public async Task InitializeAsync()
         catch (AuthenticationRequiredException ex)
         {
             IsSignedIn = false;
-            LoginError = UserFacingError.From(ex);
+            await Login.ShowSessionExpiredAsync(UserFacingError.From(ex));
             StorageStatus = "登录已失效";
         }
         catch (Exception ex)
@@ -1549,7 +1523,7 @@ public async Task InitializeAsync()
         IsBusy = true;
         try
         {
-            _folderCache.Clear();
+            ClearFolderCache();
             foreach (var item in _clipboardItems)
             {
                 if (_clipboardCut)
@@ -1623,7 +1597,7 @@ public async Task InitializeAsync()
         IsBusy = true;
         try
         {
-            _folderCache.Clear();
+            ClearFolderCache();
             foreach (var item in targets)
             {
                 await _client.MoveAsync(item.Id, targetPath);
@@ -1648,12 +1622,12 @@ public async Task InitializeAsync()
 
     private async Task ApplySettingsAsync()
     {
-        IsDarkTheme = !string.Equals(_settings.Theme, "Light", StringComparison.OrdinalIgnoreCase);
+        IsDarkTheme = ResolveDarkTheme(_settings.Theme);
         IsGridView = string.Equals(_settings.ViewMode, "grid", StringComparison.OrdinalIgnoreCase);
         ApplyTheme();
         _client.BandwidthLimitKBps = Math.Max(0, _settings.BandwidthLimitKBps);
         OnPropertyChanged(nameof(CloseToTray));
-        _folderCache.Clear();
+        ClearFolderCache();
         await SaveSettingsAsync();
         StatusText = "设置已自动保存并生效";
     }
@@ -1952,7 +1926,7 @@ public async Task InitializeAsync()
         IsBusy = true;
         try
         {
-            _folderCache.Clear();
+            ClearFolderCache();
             await _client.RenameAsync(item.Id, newName);
             StatusText = $"已重命名为 {newName}";
             await LoadSectionAsync();
@@ -1987,7 +1961,7 @@ public async Task InitializeAsync()
         IsBusy = true;
         try
         {
-            _folderCache.Clear();
+            ClearFolderCache();
             await _client.DeleteAsync(item.Id);
             SelectedItem = null;
             StatusText = $"已删除 {item.Name}";
@@ -2024,7 +1998,7 @@ public async Task InitializeAsync()
         IsBusy = true;
         try
         {
-            _folderCache.Clear();
+            ClearFolderCache();
             foreach (var item in targets)
             {
                 await _client.DeleteAsync(item.Id);
@@ -2197,10 +2171,24 @@ public async Task InitializeAsync()
 
     private async Task ShowDetailsAsync()
     {
-        if (SelectedItem is { } item)
+        if (SelectedItem is not { } item || SelectedCount != 1)
         {
-            await _dialogs.ShowMessageAsync("文件详情", item.DetailsText);
+            return;
         }
+
+        await _dialogs.ShowFileDetailsAsync(new FileDetailsInfo(
+            item.Name,
+            item.TypeLabel,
+            item.DetailLine,
+            item.SizeLongText,
+            item.ModifiedText,
+            item.CreatedText,
+            item.ParentDisplayPath,
+            item.WebUrl,
+            item.IsFolder,
+            item.Thumbnail,
+            item.Icon,
+            item.IconBrush));
     }
 
     private async Task ShowVersionsAsync()
@@ -2403,7 +2391,7 @@ public async Task InitializeAsync()
         {
             await File.WriteAllTextAsync(temp, string.Empty);
             await _client.UploadAsync(temp, OneDriveWebPaths.Combine(CurrentFolderPath, fileName));
-            _folderCache.Clear();
+            ClearFolderCache();
             await LoadSectionAsync();
             StatusText = $"已创建 {fileName}";
         }
@@ -2841,13 +2829,12 @@ public async Task InitializeAsync()
             };
             if (!_folderCache.TryGetValue(cacheKey, out var items))
             {
-                items = _currentSectionKey switch
+                items = await GetOrLoadFolderAsync(cacheKey, () => _currentSectionKey switch
                 {
-                    RecentSection => await _client.GetRecentAsync(),
-                    SharedSection => await _client.GetSharedWithMeAsync(),
-                    _ => await _client.GetChildrenAsync(CurrentFolderPath)
-                };
-                _folderCache[cacheKey] = items;
+                    RecentSection => _client.GetRecentAsync(),
+                    SharedSection => _client.GetSharedWithMeAsync(),
+                    _ => _client.GetChildrenAsync(CurrentFolderPath)
+                });
             }
 
             _allItems.Clear();
@@ -2867,7 +2854,7 @@ public async Task InitializeAsync()
         catch (AuthenticationRequiredException ex)
         {
             IsSignedIn = false;
-            LoginError = UserFacingError.From(ex);
+            await Login.ShowSessionExpiredAsync(UserFacingError.From(ex));
             _allItems.Clear();
             ApplyFilter();
             StatusText = "登录已失效";
@@ -2976,75 +2963,192 @@ public async Task InitializeAsync()
             return;
         }
 
-        var folders = items.Where(item => item.IsFolder).Take(count).ToList();
+        var folders = items
+            .Where(item => item.IsFolder)
+            .Take(count)
+            .Select(item => OneDriveWebPaths.Combine(parentPath, item.Name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
         if (folders.Count == 0)
         {
             return;
         }
 
-        _ = Task.Run(async () =>
+        CancellationToken token;
+        lock (_prefetchSync)
         {
-            var firstLevel = await Task.WhenAll(
-                folders.Select(folder => PrefetchFolderAsync(
-                    OneDriveWebPaths.Combine(parentPath, folder.Name)))).ConfigureAwait(false);
+            _prefetchCts?.Cancel();
+            _prefetchCts = new CancellationTokenSource();
+            token = _prefetchCts.Token;
+        }
 
-            if (!IsSignedIn)
+        // Let the visible list settle before spending requests on folders the user may not open.
+        _ = Task.Run(() => PrefetchDirectoriesAsync(folders, count, token), CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Preloads the visible folders in the background: the first level in the order shown, then a
+    /// limited second level. Navigating elsewhere cancels the previous batch so it cannot race the
+    /// list the user is looking at.
+    /// </summary>
+    private async Task PrefetchDirectoriesAsync(
+        IReadOnlyList<string> folders,
+        int count,
+        CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(350, token).ConfigureAwait(false);
+            if (!IsSignedIn || token.IsCancellationRequested)
             {
                 return;
             }
 
-            var secondLevelBudget = Math.Clamp(count, 24, 64);
-            var secondLevelFolders = firstLevel
-                .Where(result => result is not null)
-                .SelectMany(result => result!.Items
-                    .Where(item => item.IsFolder)
-                    .Select(item => OneDriveWebPaths.Combine(result.Path, item.Name)))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Take(secondLevelBudget)
-                .ToList();
-
-            await Task.WhenAll(
-                secondLevelFolders.Select(PrefetchFolderAsync)).ConfigureAwait(false);
-        });
-    }
-
-    private async Task<PrefetchResult?> PrefetchFolderAsync(string folderPath)
-    {
-        if (!IsSignedIn)
-        {
-            return null;
-        }
-
-        var key = "files:" + folderPath;
-        if (_folderCache.TryGetValue(key, out var cached))
-        {
-            return new PrefetchResult(folderPath, cached);
-        }
-
-        await _prefetchGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            if (_folderCache.TryGetValue(key, out cached))
+            var options = new ParallelOptions
             {
-                return new PrefetchResult(folderPath, cached);
+                MaxDegreeOfParallelism = 8,
+                CancellationToken = token
+            };
+            await Parallel.ForEachAsync(folders, options, async (folder, ct) =>
+            {
+                await PrefetchFolderAsync(folder, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+
+            if (!IsSignedIn || token.IsCancellationRequested)
+            {
+                return;
             }
 
-            var children = await _client.GetChildrenAsync(folderPath).ConfigureAwait(false);
-            _folderCache[key] = children;
-            return new PrefetchResult(folderPath, children);
+            // Second level: only what the already cached first level points at, capped so a huge
+            // folder cannot turn preloading into a request storm.
+            var budget = Math.Clamp(count, 12, 48);
+            var secondLevel = new List<string>(budget);
+            foreach (var folder in folders)
+            {
+                if (!_folderCache.TryGetValue("files:" + folder, out var children))
+                {
+                    continue;
+                }
+
+                foreach (var child in children.Where(item => item.IsFolder))
+                {
+                    secondLevel.Add(OneDriveWebPaths.Combine(folder, child.Name));
+                    if (secondLevel.Count >= budget)
+                    {
+                        break;
+                    }
+                }
+
+                if (secondLevel.Count >= budget)
+                {
+                    break;
+                }
+            }
+
+            var secondLevelDistinct = secondLevel
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(budget)
+                .ToList();
+            await Parallel.ForEachAsync(secondLevelDistinct, options, async (folder, ct) =>
+            {
+                await PrefetchFolderAsync(folder, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            AppLog.Info("Directory prefetch stopped: " + ex.GetType().Name);
+        }
+    }
+
+    private async Task PrefetchFolderAsync(string folderPath, CancellationToken token)
+    {
+        if (token.IsCancellationRequested || !IsSignedIn)
+        {
+            return;
+        }
+
+        try
+        {
+            await GetOrLoadFolderAsync(
+                "files:" + folderPath,
+                () => _client.GetChildrenAsync(folderPath)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {
             AppLog.Info($"Prefetch failed for '{folderPath}': {ex.GetType().Name}");
-            return null;
-        }
-        finally
-        {
-            _prefetchGate.Release();
         }
     }
 
-    private sealed record PrefetchResult(string Path, IReadOnlyList<DriveItem> Items);
+    /// <summary>
+    /// One request per folder, shared by the foreground list and the preloader. A click on a folder
+    /// that is already being prefetched therefore joins that request instead of starting a second.
+    /// </summary>
+    private async Task<IReadOnlyList<DriveItem>> GetOrLoadFolderAsync(
+        string cacheKey,
+        Func<Task<IReadOnlyList<DriveItem>>> load)
+    {
+        if (_folderCache.TryGetValue(cacheKey, out var cached))
+        {
+            return cached;
+        }
+
+        var lazy = new Lazy<Task<IReadOnlyList<DriveItem>>>(async () =>
+        {
+            var epoch = Volatile.Read(ref _folderCacheEpoch);
+            var loaded = await load().ConfigureAwait(false);
+            if (epoch == Volatile.Read(ref _folderCacheEpoch))
+            {
+                RememberFolder(cacheKey, loaded);
+            }
+
+            return loaded;
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
+
+        var actual = _folderLoads.GetOrAdd(cacheKey, lazy);
+        try
+        {
+            return await actual.Value.ConfigureAwait(false);
+        }
+        finally
+        {
+            if (ReferenceEquals(actual, lazy))
+            {
+                _folderLoads.TryRemove(cacheKey, out _);
+            }
+        }
+    }
+
+    private void RememberFolder(string key, IReadOnlyList<DriveItem> items)
+    {
+        _folderCache[key] = items;
+        _folderCacheOrder.Enqueue(key);
+        while (_folderCache.Count > MaxFolderCacheEntries && _folderCacheOrder.TryDequeue(out var oldest))
+        {
+            _folderCache.TryRemove(oldest, out _);
+        }
+    }
+
+    private void ClearFolderCache()
+    {
+        Interlocked.Increment(ref _folderCacheEpoch);
+        _folderCache.Clear();
+        _folderLoads.Clear();
+        while (_folderCacheOrder.TryDequeue(out _))
+        {
+        }
+
+        lock (_prefetchSync)
+        {
+            _prefetchCts?.Cancel();
+            _prefetchCts = null;
+        }
+    }
     private async Task SearchGlobalAsync()
     {
         var query = SearchText.Trim();
@@ -3282,6 +3386,7 @@ public async Task InitializeAsync()
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasMultipleSelection));
+        OnPropertyChanged(nameof(IsSingleSelection));
         OnPropertyChanged(nameof(HasSelectedFiles));
         OnPropertyChanged(nameof(CanModifySelected));
         OnPropertyChanged(nameof(IsFileSelected));
@@ -3329,7 +3434,6 @@ public async Task InitializeAsync()
     {
         try
         {
-            _settings.Theme = IsDarkTheme ? "Dark" : "Light";
             _settings.LastSection = _currentSectionKey;
             await _settingsStore.SaveAsync(_settings);
         }
@@ -3341,6 +3445,7 @@ public async Task InitializeAsync()
 
     private void ToggleTheme()
     {
+        _settings.Theme = IsDarkTheme ? "Light" : "Dark";
         IsDarkTheme = !IsDarkTheme;
         ApplyTheme();
         _ = SaveSettingsAsync();
@@ -3348,10 +3453,34 @@ public async Task InitializeAsync()
 
     private void ApplyTheme()
     {
-        if (Application.Current is { } app)
+        if (Application.Current is not { } app)
         {
-            app.RequestedThemeVariant = IsDarkTheme ? ThemeVariant.Dark : ThemeVariant.Light;
+            return;
         }
+
+        app.RequestedThemeVariant = _settings.Theme?.ToLowerInvariant() switch
+        {
+            "light" => ThemeVariant.Light,
+            "dark" => ThemeVariant.Dark,
+            _ => ThemeVariant.Default
+        };
+        IsDarkTheme = app.ActualThemeVariant == ThemeVariant.Dark;
+    }
+
+    // "System" follows the OS appearance; explicit Light / Dark stay as chosen.
+    private static bool ResolveDarkTheme(string? preference)
+    {
+        if (string.Equals(preference, "Light", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (string.Equals(preference, "Dark", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
     }
 
     private void PauseAll()

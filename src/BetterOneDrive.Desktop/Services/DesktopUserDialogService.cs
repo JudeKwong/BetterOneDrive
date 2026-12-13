@@ -61,6 +61,17 @@ public sealed class DesktopUserDialogService : IUserDialogService
         await dialog.ShowDialog(Owner);
     }
 
+    public async Task ShowFileDetailsAsync(FileDetailsInfo details)
+    {
+        if (Owner is null)
+        {
+            return;
+        }
+
+        var window = new FileDetailsWindow(details);
+        await window.ShowDialog(Owner);
+    }
+
     public async Task<bool> ShowUserDetailsAsync(string accountName, string quotaText, string appVersion)
     {
         if (Owner is null)

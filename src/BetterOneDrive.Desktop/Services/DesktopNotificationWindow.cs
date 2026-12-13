@@ -20,9 +20,9 @@ internal sealed class DesktopNotificationWindow : Window
         Background = UiTheme.Surface;
         Content = new Border
         {
-            BorderBrush = new SolidColorBrush(Color.Parse("#35506B")),
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(16),
             Padding = new Thickness(16),
             Child = new StackPanel
             {

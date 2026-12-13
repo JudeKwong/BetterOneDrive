@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BetterOneDrive - 原生 OneDrive Windows 文件管理器</title>
   <meta name="description" content="BetterOneDrive 是一款第三方原生 Windows OneDrive 文件管理器。使用 Microsoft 浏览器登录，支持多选批量操作、文件预览、传输中心、回收站、分享与文件夹同步。">
-  <meta name="theme-color" content="#08111f">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="BetterOneDrive - 原生 OneDrive 文件管理器">
-  <meta property="og:description" content="更顺手的 OneDrive Windows 客户端。浏览器 Cookie 登录，原生文件管理，快速预览与传输。">
+  <meta property="og:description" content="通过 Microsoft 登录，在原生 Windows 窗口中管理 OneDrive 文件。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://betteronedrive.JudeKwong.com/">
   <meta property="og:image" content="https://betteronedrive.JudeKwong.com/assets/og-image.png">
@@ -15,77 +16,115 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div class="noise" aria-hidden="true"></div>
   <header class="nav-wrap">
     <nav class="nav container" aria-label="主导航">
       <a class="brand" href="/" aria-label="BetterOneDrive 首页">
-        <img src="/assets/betteronedrive.png" alt="" width="38" height="38">
+        <img src="/assets/betteronedrive.png" alt="" width="32" height="32">
         <span>BetterOneDrive</span>
       </a>
       <div class="nav-links">
         <a href="#features">功能</a>
         <a href="#preview">界面</a>
-        <a href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">下载</a>
+        <a href="#download">下载</a>
         <a href="https://github.com/JudeKwong/BetterOneDrive" target="_blank" rel="noreferrer">GitHub</a>
       </div>
-      <a class="button button-small" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">免费下载</a>
+      <a class="button button-primary button-small" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">下载</a>
     </nav>
   </header>
 
   <main>
     <section class="hero container">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pulse"></span> Windows 10 / 11 · x64 · 正式版 1.0.4</div>
-        <h1>把 OneDrive<br><span>变成真正的文件管理器。</span></h1>
-        <p class="lead">BetterOneDrive 使用 Microsoft 官方浏览器登录，文件浏览、批量操作、预览、传输、回收站与同步全部在原生 Windows 界面中完成。</p>
+        <p class="eyebrow">Windows 10 / 11 · x64 · 1.0.6</p>
+        <h1>OneDrive。<br><span>现在更像文件管理器。</span></h1>
+        <p class="lead">BetterOneDrive 是 OneDrive 的第三方 Windows 客户端。通过 Microsoft 官方页面登录，文件浏览、批量操作、预览、传输、回收站与同步都在原生窗口中完成。</p>
         <div class="hero-actions">
           <a class="button button-primary" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
-            下载 Windows 版
-          </a>
-          <a class="button button-ghost" href="https://github.com/JudeKwong/BetterOneDrive" target="_blank" rel="noreferrer">查看源代码</a>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14"/></svg>
+            下载 Windows 版          </a>
+          <a class="button button-secondary" href="https://github.com/JudeKwong/BetterOneDrive" target="_blank" rel="noreferrer">查看源代码</a>
         </div>
-        <div class="hero-notes">
+        <div class="hero-points">
           <span>无需应用程序 ID</span>
           <span>自包含单文件</span>
           <span>不接触登录密码</span>
         </div>
       </div>
 
-      <div class="hero-visual" aria-label="BetterOneDrive 界面示意图">
-        <div class="glow"></div>
-        <div class="app-window">
-          <div class="titlebar">
-            <i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i>
-            <span>BetterOneDrive — 原生 OneDrive 文件管理</span>
+      <div class="hero-visual" role="img" aria-label="BetterOneDrive 主界面示意：左侧导航、路径栏和文件列表">
+        <div class="window">
+          <div class="window-bar">
+            <span class="window-title">BetterOneDrive</span>
+            <span class="window-controls" aria-hidden="true">
+              <svg viewBox="0 0 12 12"><path d="M3 6h6"/></svg>
+              <svg viewBox="0 0 12 12"><rect x="3.5" y="3.5" width="5" height="5" rx=".5"/></svg>
+              <svg viewBox="0 0 12 12"><path d="m3.5 3.5 5 5m0-5-5 5"/></svg>
+            </span>
           </div>
-          <div class="app-body">
-            <aside class="mock-sidebar">
-              <div class="mock-brand"><img src="/assets/betteronedrive.png" alt=""><b>BetterOneDrive</b></div>
-              <div class="mock-nav active"><span>▰</span> 我的文件</div>
-              <div class="mock-nav"><span>◷</span> 回收站</div>
-              <div class="mock-nav"><span>⇅</span> 同步空间</div>
-              <div class="mock-nav"><span>↕</span> 传输任务</div>
-              <div class="mock-storage"><small>存储空间</small><strong>38.4 GB / 1 TB</strong><i></i></div>
+          <div class="window-body">
+            <aside class="mock-sidebar" aria-hidden="true">
+              <div class="mock-brand">
+                <img src="/assets/betteronedrive.png" alt="" width="22" height="22">
+                <b>BetterOneDrive</b>
+              </div>
+              <div class="mock-nav active">
+                <svg viewBox="0 0 24 24"><path d="M3.5 7.5v11h17v-11h-8l-2-2h-7z"/></svg>
+                我的文件
+              </div>
+              <div class="mock-nav">
+                <svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4.5h6V7m-8 0 1 13h8l1-13"/></svg>
+                回收站              </div>
+              <div class="mock-nav">
+                <svg viewBox="0 0 24 24"><path d="M4 12h6M14 12h6M12 4v6M12 14v6"/><circle cx="12" cy="12" r="8"/></svg>
+                同步空间
+              </div>
+              <div class="mock-nav">
+                <svg viewBox="0 0 24 24"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg>
+                传输任务
+              </div>
+              <div class="mock-storage">
+                <span>存储空间</span>
+                <strong>38.4 GB / 1 TB</strong>
+                <div class="mock-progress"><i></i></div>
+              </div>
               <div class="mock-user"><b>J</b><span>JudeKwong<small>用户详情</small></span></div>
             </aside>
-            <div class="mock-main">
-              <div class="mock-header"><span>OneDrive</span><div class="mock-search">搜索文件</div><button>上传</button></div>
-              <div class="mock-crumb">我的文件 / 设计资料</div>
-              <div class="mock-toolbar"><span>名称</span><span>修改时间</span><span>大小</span><span>类型</span></div>
-              <div class="mock-row"><b class="folder">▰</b><span>项目资料</span><small>今天 12:34</small><small>—</small><small>文件夹</small></div>
-              <div class="mock-row"><b class="image">▧</b><span>产品视觉稿.png</span><small>今天 11:08</small><small>8.4 MB</small><small>图片</small></div>
-              <div class="mock-row"><b class="video">▶</b><span>演示视频.mp4</span><small>昨天 20:16</small><small>126 MB</small><small>视频</small></div>
-              <div class="mock-row"><b class="doc">▤</b><span>发布说明.docx</span><small>昨天 18:02</small><small>245 KB</small><small>Word</small></div>
-              <div class="mock-transfer"><span>产品视觉稿.png</span><i></i><small>上传 72% · 4.8 MB/s</small></div>
+            <div class="mock-main" aria-hidden="true">
+              <div class="mock-header">
+                <strong>我的文件</strong>
+                <div class="mock-search">
+                  <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4 4"/></svg>
+                  搜索文件
+                </div>
+                <span class="mock-upload">上传</span>
+              </div>
+              <div class="mock-crumb">我的文件 <span>/</span> 设计资料</div>
+              <div class="mock-table-head"><span></span><span>名称</span><span>修改时间</span><span>大小</span><span>类型</span></div>
+              <div class="mock-row">
+                <span class="mock-icon"><svg viewBox="0 0 24 24"><path d="M3.5 7.5v11h17v-11h-8l-2-2h-7z"/></svg></span>
+                <b>项目资料</b><small>今天 12:34</small><small>—</small><small>文件夹</small>
+              </div>
+              <div class="mock-row">
+                <span class="mock-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 4-4 3 3 3-3 6 6"/><circle cx="9" cy="9.5" r="1.2"/></svg></span>
+                <b>产品视觉稿.png</b><small>今天 11:08</small><small>8.4 MB</small><small>图片</small>
+              </div>
+              <div class="mock-row">
+                <span class="mock-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></span>
+                <b>演示视频.mp4</b><small>昨天 20:16</small><small>126 MB</small><small>视频</small>
+              </div>
+              <div class="mock-row">
+                <span class="mock-icon"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h5M9.5 15.5h5"/></svg></span>
+                <b>发布说明.docx</b><small>12 月 10 日</small><small>42 KB</small><small>文档</small>
+              </div>
+              <div class="mock-status"><span>4 个项目</span><span>已连接</span></div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="metrics container" aria-label="产品亮点">
-      <div><strong>原生</strong><span>Avalonia 文件管理</span></div>
+    <section class="metrics container" aria-label="产品概况">
+      <div><strong>原生</strong><span>Avalonia 文件界面</span></div>
       <div><strong>单文件</strong><span>无需安装 .NET</span></div>
       <div><strong>39</strong><span>单元测试通过</span></div>
       <div><strong>43.7 MiB</strong><span>Windows x64 发布包</span></div>
@@ -93,76 +132,126 @@
 
     <section id="features" class="section container">
       <div class="section-head">
-        <span class="kicker">功能</span>
-        <h2>常用文件操作，不必再回网页</h2>
-        <p>围绕 Windows 文件管理习惯重新设计，同时保留 OneDrive 官方登录和会话安全。</p>
+        <p class="kicker">功能</p>
+        <h2>常用文件操作，不必再回到网页。</h2>
+        <p>围绕 Windows 文件管理习惯设计，同时保留 Microsoft 官方登录和本机会话保护。</p>
       </div>
       <div class="feature-grid">
         <article class="feature feature-wide">
-          <div class="icon blue">↕</div>
-          <h3>完整传输中心</h3>
-          <p>上传与下载独立切换，显示总速度、任务速度、进度、并发、重试、限速和暂停继续。</p>
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4M6 20h12"/></svg>
+          </div>
+          <h3>传输中心</h3>
+          <p>上传与下载分别管理，显示总速度、任务速度、进度和并发数，支持重试、限速、暂停与继续。</p>
           <div class="mini-progress"><span style="width:72%"></span></div>
         </article>
-        <article class="feature"><div class="icon purple">◎</div><h3>快速预览</h3><p>文本、代码、图片、PDF、音频、视频、Office 与 ZIP 内容预览，使用可清理的本地缓存。</p></article>
-        <article class="feature"><div class="icon green">✓</div><h3>多选与批量操作</h3><p>Ctrl / Shift 多选，批量下载、移动、复制、剪切与删除，支持拖放移动。</p></article>
-        <article class="feature"><div class="icon amber">↺</div><h3>回收站与版本</h3><p>还原或永久删除项目，查看历史版本并恢复，操作结果清晰可见。</p></article>
-        <article class="feature"><div class="icon cyan">↗</div><h3>分享管理</h3><p>创建查看、编辑或组织内链接，可设置有效期和密码，并管理已有权限。</p></article>
-        <article class="feature feature-wide"><div class="icon rose">⇄</div><h3>文件夹同步</h3><p>本地与 OneDrive 单向或双向同步，支持排除规则、定时执行和冲突副本；采用保守策略，不自动传播删除。</p></article>
+        <article class="feature">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </div>
+          <h3>快速预览</h3>
+          <p>预览文本、代码、图片、PDF、音频、视频、Office 文档与 ZIP 内容，缓存可随时清理。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+          </div>
+          <h3>多选与批量操作</h3>
+          <p>使用 Ctrl / Shift 多选，批量下载、移动、复制、剪切或删除，也支持拖放移动。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M9 8V5h6v3m-8 0 1 11h8l1-11"/><path d="M10 12v3.5M14 12v3.5"/></svg>
+          </div>
+          <h3>回收站与历史版本</h3>
+          <p>还原或永久删除项目，查看历史版本并恢复，操作结果会在界面中明确显示。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4.5 4.5 0 0 0 6.4.4l2-2a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 11a4.5 4.5 0 0 0-6.4-.4l-2 2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>
+          </div>
+          <h3>分享管理</h3>
+          <p>创建查看、编辑或组织内链接，可设置有效期与密码，并集中管理已有权限。</p>
+        </article>
+        <article class="feature feature-wide">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h11a4 4 0 0 1 0 8H9"/><path d="m7 5-3 3 3 3"/><path d="M20 16H9a4 4 0 0 1 0-8h6"/><path d="m17 13 3 3-3 3"/></svg>
+          </div>
+          <h3>文件夹同步</h3>
+          <p>在本地与 OneDrive 之间单向或双向同步，支持排除规则、定时执行与冲突副本。同步采用保守策略，不会自动传播删除。</p>
+        </article>
       </div>
     </section>
 
     <section id="preview" class="section container split">
       <div class="split-copy">
-        <span class="kicker">界面</span>
-        <h2>熟悉、克制、专注文件。</h2>
-        <p>列表与缩略图网格随时切换，左侧只保留真正需要的入口。空白处右键即可新建文件夹、文本或上传文件。</p>
+        <p class="kicker">界面</p>
+        <h2>熟悉、克制，专注文件本身。</h2>
+        <p>列表与缩略图网格随时切换，左侧只保留常用入口。在空白处右键即可新建文件夹、文本文件或上传内容。</p>
         <ul class="check-list">
           <li>统一上传入口，支持文件和文件夹</li>
-          <li>缩略图网格与图片/视频连续预览</li>
-          <li>用户详情卡片与自动保存设置</li>
+          <li>缩略图网格与图片、视频连续预览</li>
+          <li>用户详情与自动保存的设置</li>
           <li>系统托盘、开机启动和资源管理器右键上传</li>
         </ul>
       </div>
-      <div class="visual-card">
-        <div class="visual-card-top"><span>文件区右键菜单</span><i>•••</i></div>
-        <div class="context-menu">
-          <span>新建文件夹</span><span>新建文本文件</span><span>上传文件</span><span>上传文件夹</span>
-          <hr><span>剪切</span><span>复制</span><span>移动到…</span>
+      <div class="visual-card" role="img" aria-label="文件区右键菜单示意">
+        <div class="visual-card-top"><span>文件区右键菜单</span></div>
+        <div class="context-menu" aria-hidden="true">
+          <span>新建文件夹</span>
+          <span>新建文本文件</span>
+          <span>上传文件</span>
+          <span>上传文件夹</span>
+          <hr>
+          <span>剪切</span>
+          <span>复制</span>
+          <span>移动到…</span>
         </div>
-        <div class="tag-row"><span># 工作</span><span># 重要</span><span># 待整理</span></div>
       </div>
     </section>
 
-    <section id="download" class="download-section container">
+    <section id="download" class="section container">
       <div class="download-card">
-        <div>
-          <span class="kicker">正式版 1.0.4</span>
+        <div class="download-copy">
+          <p class="kicker">正式版 1.0.6</p>
           <h2>下载 BetterOneDrive</h2>
           <p>Windows 10 1809+ / Windows 11 · x64 · 自包含单文件 · 需要 Microsoft Edge WebView2 Runtime。</p>
         </div>
         <div class="download-actions">
-          <a class="button button-primary button-large" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">
-            前往 GitHub Releases 获取程序
-          </a>
-          <a class="button button-ghost" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">查看全部版本</a>
+          <a class="button button-primary" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">前往 GitHub Releases</a>
+          <a class="button button-secondary" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">查看全部版本</a>
         </div>
       </div>
       <p class="disclaimer">BetterOneDrive 是第三方客户端，不隶属于 Microsoft，也未获得 Microsoft 背书。OneDrive 和 Microsoft 是 Microsoft Corporation 的商标。</p>
     </section>
 
     <section class="faq container">
-      <div class="section-head compact"><span class="kicker">说明</span><h2>发布前需要了解</h2></div>
-      <details><summary>登录凭据如何保存？</summary><p>网页访问令牌与 Cookie 快照保存在本机数据目录，并使用 Windows DPAPI 当前用户作用域加密。BetterOneDrive 不接触密码。</p></details>
-      <details><summary>为什么需要 WebView2？</summary><p>登录和必要时的会话刷新由 Microsoft Edge WebView2 承载。主文件界面是原生 Avalonia，不是 OneDrive 网页套壳。</p></details>
-      <details><summary>文件接口稳定吗？</summary><p>文件管理使用 OneDrive 官方网页同源的 _api/v2.0 接口，不是稳定公开 API。Microsoft 调整网页接口时，部分能力可能需要更新。</p></details>
-      <details><summary>支持哪些平台？</summary><p>当前正式发布 Windows x64。代码结构已为 macOS 与 Android 预留，但尚未提供可发布的安装包。</p></details>
+      <div class="section-head compact">
+        <p class="kicker">说明</p>
+        <h2>发布前需要了解</h2>
+      </div>
+      <details>
+        <summary>登录凭据如何保存？</summary>
+        <p>网页访问令牌和 Cookie 快照保存在本机数据目录，并使用 Windows DPAPI 当前用户作用域加密。BetterOneDrive 不接触密码。</p>
+      </details>
+      <details>
+        <summary>为什么需要 WebView2？</summary>
+        <p>登录和必要时的会话刷新由 Microsoft Edge WebView2 承载。主文件界面是原生 Avalonia，不是 OneDrive 网页套壳。</p>
+      </details>
+      <details>
+        <summary>文件接口稳定吗？</summary>
+        <p>文件管理使用 OneDrive 官方网页同源的 _api/v2.0 接口，不是稳定公开 API。Microsoft 调整网页接口时，部分能力可能需要更新。</p>
+      </details>
+      <details>
+        <summary>支持哪些平台？</summary>
+        <p>当前正式发布 Windows x64。代码结构已为 macOS 和 Android 预留，但尚未提供可发布的安装包。</p>
+      </details>
     </section>
   </main>
 
   <footer class="footer">
     <div class="container footer-inner">
-      <div class="brand"><img src="/assets/betteronedrive.png" alt="" width="30" height="30"><span>BetterOneDrive</span></div>
+      <div class="brand"><img src="/assets/betteronedrive.png" alt="" width="26" height="26"><span>BetterOneDrive</span></div>
       <div class="footer-links"><a href="/privacy.html">隐私说明</a><a href="https://github.com/JudeKwong/BetterOneDrive">GitHub</a><a href="https://github.com/JudeKwong/BetterOneDrive/blob/main/THIRD-PARTY-NOTICES.md">第三方声明</a></div>
       <small>© 2026 BetterOneDrive contributors</small>
     </div>

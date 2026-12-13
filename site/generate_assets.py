@@ -1,10 +1,19 @@
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
-import math
 
 ROOT = Path(__file__).parent
 ASSETS = ROOT / "assets"
 W, H = 1200, 630
+
+BG = (245, 245, 247, 255)
+SURFACE = (255, 255, 255, 255)
+SURFACE_2 = (240, 240, 243, 255)
+BORDER = (210, 210, 215, 255)
+TEXT = (29, 29, 31, 255)
+MUTED = (110, 110, 115, 255)
+ACCENT = (0, 113, 227, 255)
+ACCENT_SOFT = (238, 245, 255, 255)
+
 
 def font(size, bold=False):
     choices = [
@@ -16,67 +25,94 @@ def font(size, bold=False):
             return ImageFont.truetype(path, size)
     return ImageFont.load_default()
 
+
 def rounded(draw, box, radius, fill, outline=None, width=1):
     draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
-def gradient(size, top, bottom):
-    img = Image.new("RGB", size, top)
-    px = img.load()
-    for y in range(size[1]):
-        t = y / max(1, size[1] - 1)
-        color = tuple(int(top[i] * (1-t) + bottom[i] * t) for i in range(3))
-        for x in range(size[0]):
-            px[x, y] = color
-    return img
 
-base = gradient((W, H), (7, 16, 28), (9, 23, 40)).convert("RGBA")
-glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-gd = ImageDraw.Draw(glow)
-for r in range(420, 20, -20):
-    alpha = max(0, int(2.2 * (420-r) / 420 * 2))
-    gd.ellipse((760-r, -260-r, 760+r, -260+r), fill=(46, 125, 235, alpha))
-glow = glow.filter(ImageFilter.GaussianBlur(28))
-base.alpha_composite(glow)
+image = Image.new("RGBA", (W, H), BG)
+d = ImageDraw.Draw(image)
 
-d = ImageDraw.Draw(base)
-rounded(d, (64, 58, 1136, 572), 34, (15, 30, 50, 242), (96, 155, 225, 80), 1)
-# Logo tile
-rounded(d, (96, 92, 166, 162), 20, (21, 44, 75, 255), (126, 186, 255, 80), 1)
-d.line((116, 140, 116, 112), fill=(108, 185, 255, 255), width=5)
-d.line((116, 140, 137, 140), fill=(108, 185, 255, 255), width=5)
-d.polygon([(105, 135), (116, 148), (127, 135)], fill=(108, 185, 255, 255))
-# Header text
-d.text((184, 88), "BetterOneDrive", font=font(31, True), fill=(244, 248, 255, 255))
-d.text((184, 127), "原生 OneDrive Windows 文件管理器", font=font(16), fill=(142, 167, 197, 255))
-# Main title
-d.text((96, 218), "更顺手的 OneDrive", font=font(57, True), fill=(245, 249, 255, 255))
-d.text((96, 286), "文件管理体验。", font=font(57, True), fill=(143, 191, 255, 255))
-d.text((98, 365), "浏览器登录 · 原生文件管理 · 快速预览 · 批量传输", font=font(19), fill=(159, 178, 202, 255))
-# Badges
-rounded(d, (96, 422, 290, 478), 15, (57, 139, 255, 255))
-d.text((126, 438), "Windows x64", font=font(18, True), fill=(6, 19, 38, 255))
-rounded(d, (302, 422, 520, 478), 15, (255, 255, 255, 12), (154, 198, 255, 50), 1)
-d.text((332, 438), "正式版 1.0.4", font=font(18), fill=(220, 232, 247, 255))
-# Mock window
-rounded(d, (704, 190, 1064, 482), 22, (10, 23, 39, 255), (164, 203, 255, 65), 1)
-rounded(d, (704, 190, 1064, 232), 22, (18, 34, 56, 255))
-d.rectangle((704, 215, 1064, 232), fill=(18, 34, 56, 255))
-for x, c in [(727, (255,106,97)), (744, (255,194,77)), (761, (78,212,122))]:
-    d.ellipse((x-5, 224-5, x+5, 224+5), fill=(*c, 255))
-rounded(d, (726, 254, 832, 296), 9, (16, 59, 107, 255))
-rounded(d, (726, 318, 832, 338), 5, (20, 49, 83, 255))
-rounded(d, (726, 350, 814, 370), 5, (20, 49, 83, 255))
-rounded(d, (854, 254, 1030, 264), 5, (68, 105, 141, 255))
-rounded(d, (854, 281, 994, 289), 4, (37, 61, 88, 255))
-for y in (317, 382):
-    rounded(d, (854, y, 1030, y+48), 10, (18, 36, 58, 255))
-    rounded(d, (870, y+16, 974 if y == 317 else 994, y+24), 4, (100, 133, 166, 255))
-rounded(d, (854, 449, 1030, 457), 4, (25, 52, 79, 255))
-rounded(d, (854, 449, 972, 457), 4, (99, 183, 255, 255))
+# Main card
+rounded(d, (48, 56, W - 48, H - 56), 26, SURFACE, BORDER, 1)
+
+# Brand
+logo = Image.open(ASSETS / "betteronedrive.png").convert("RGBA")
+logo.thumbnail((56, 56), Image.LANCZOS)
+image.alpha_composite(logo, (84, 92))
+d.text((154, 88), "BetterOneDrive", font=font(30, True), fill=TEXT)
+d.text((154, 127), "原生 OneDrive Windows 文件管理器", font=font(16), fill=MUTED)
+
+# Headline
+d.text((84, 206), "OneDrive，", font=font(52, True), fill=TEXT)
+d.text((84, 272), "用 Windows 方式管理。", font=font(52, True), fill=MUTED)
+d.text((86, 360), "浏览器登录 · 原生文件管理 · 快速预览 · 批量传输", font=font(19), fill=MUTED)
+
+# Pills
+rounded(d, (84, 434, 336, 488), 14, ACCENT)
+d.text((112, 449), "Windows 10 / 11 · x64", font=font(17, True), fill=(255, 255, 255, 255))
+rounded(d, (352, 434, 552, 488), 14, SURFACE, BORDER, 1)
+d.text((380, 449), "正式版 1.0.6", font=font(17), fill=TEXT)
+
+# Window mock (right)
+wx, wy, ww, wh = 664, 190, 452, 352
+rounded(d, (wx, wy, wx + ww, wy + wh), 18, SURFACE, BORDER, 1)
+rounded(d, (wx, wy, wx + ww, wy + 40), 18, SURFACE_2, BORDER, 1)
+d.rectangle((wx, wy + 20, wx + ww, wy + 40), fill=SURFACE_2)
+d.text((wx + 16, wy + 12), "BetterOneDrive", font=font(10, True), fill=MUTED)
+# Windows-style controls drawn as neutral glyphs
+for i, kind in enumerate(("min", "max", "close")):
+    cx = wx + ww - 78 + i * 24
+    if kind == "min":
+        d.line((cx, wy + 22, cx + 10, wy + 22), fill=MUTED, width=1)
+    elif kind == "max":
+        d.rectangle((cx, wy + 17, cx + 10, wy + 27), outline=MUTED, width=1)
+    else:
+        d.line((cx, wy + 17, cx + 10, wy + 27), fill=MUTED, width=1)
+        d.line((cx + 10, wy + 17, cx, wy + 27), fill=MUTED, width=1)
+
+# Sidebar
+rounded(d, (wx, wy + 40, wx + 120, wy + wh), 0, SURFACE_2)
+d.rectangle((wx + 119, wy + 40, wx + 120, wy + wh), fill=BORDER)
+rounded(d, (wx + 12, wy + 56, wx + 108, wy + 84), 8, ACCENT_SOFT)
+d.text((wx + 22, wy + 63), "我的文件", font=font(10, True), fill=ACCENT)
+for i, label in enumerate(("回收站", "同步空间", "传输任务")):
+    d.text((wx + 22, wy + 97 + i * 28), label, font=font(10), fill=MUTED)
+rounded(d, (wx + 12, wy + 242, wx + 108, wy + 278), 8, SURFACE)
+d.text((wx + 22, wy + 250), "存储空间", font=font(8), fill=MUTED)
+d.text((wx + 22, wy + 262), "38.4 GB / 1 TB", font=font(9, True), fill=TEXT)
+rounded(d, (wx + 22, wy + 286, wx + 98, wy + 290), 2, BORDER)
+
+# Main pane
+rx = wx + 136
+d.text((rx, wy + 56), "我的文件", font=font(12, True), fill=TEXT)
+rounded(d, (rx + 62, wy + 52, rx + 208, wy + 78), 7, SURFACE_2, BORDER, 1)
+d.text((rx + 72, wy + 58), "搜索文件", font=font(9), fill=MUTED)
+rounded(d, (rx + 220, wy + 52, rx + 280, wy + 78), 7, ACCENT)
+d.text((rx + 229, wy + 58), "上传", font=font(9, True), fill=(255, 255, 255, 255))
+d.text((rx, wy + 94), "我的文件 / 设计资料", font=font(9), fill=MUTED)
+
+rows = (("项目资料", "今天 12:34", "—", "文件夹"),
+        ("产品视觉稿.png", "今天 11:08", "8.4 MB", "图片"),
+        ("演示视频.mp4", "昨天 20:16", "126 MB", "视频"),
+        ("发布说明.docx", "12 月 10 日", "42 KB", "文档"))
+y = wy + 122
+for i, (name, modified, size, kind) in enumerate(rows):
+    if i:
+        d.line((rx, y - 6, rx + 292, y - 6), fill=BORDER, width=1)
+    rounded(d, (rx, y, rx + 18, y + 18), 5, ACCENT_SOFT)
+    d.rectangle((rx + 4, y + 6, rx + 14, y + 13), outline=ACCENT, width=1)
+    d.text((rx + 26, y + 3), name, font=font(9, True), fill=TEXT)
+    d.text((rx + 148, y + 3), modified, font=font(8), fill=MUTED)
+    d.text((rx + 222, y + 3), size, font=font(8), fill=MUTED)
+    d.text((rx + 268, y + 3), kind, font=font(8), fill=MUTED)
+    y += 34
+
 # Footer domain
-d.text((96, 530), "betteronedrive.JudeKwong.com", font=font(13), fill=(101, 123, 150, 255))
+d.text((84, 536), "betteronedrive.JudeKwong.com", font=font(13), fill=MUTED)
 
-base.convert("RGB").save(ASSETS / "og-image.png", quality=94)
-base.convert("RGB").save(ASSETS / "github-social.png", quality=94)
+out = image.convert("RGB")
+out.save(ASSETS / "og-image.png", quality=94)
+out.save(ASSETS / "github-social.png", quality=94)
 print(ASSETS / "og-image.png")
 print(ASSETS / "github-social.png")

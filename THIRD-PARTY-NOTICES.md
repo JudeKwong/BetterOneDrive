@@ -11,8 +11,9 @@ BetterOneDrive 使用了以下第三方组件。本文件随发布包分发；�
 | Avalonia.Themes.Fluent | 11.0.13 | MIT | Fluent 主题 | `Avalonia-LICENSE.txt` |
 | Avalonia.Fonts.Inter | 11.0.13 | MIT（集成代码） | 内置 Inter 字体 | `Avalonia-LICENSE.txt` |
 | Inter 字体 | 随 Avalonia.Fonts.Inter | SIL Open Font License 1.1 | 界面字体 | `Inter-OFL-1.1.txt` |
+| Iconoir | 7.x | MIT | 按钮与导航的 Apple 风格线性图标（几何数据子集） | `Iconoir-MIT.txt` |
 | CommunityToolkit.Mvvm | 8.4.0 | MIT | MVVM 源生成器与命令 | `CommunityToolkit.Mvvm-LICENSE.md` |
-| Microsoft.Web.WebView2 | 1.0.2903.40 | Microsoft 许可（BSD 风格） | 内嵌 Microsoft Edge WebView2，承载 Microsoft 官方 OneDrive 登录、后台令牌刷新，以及 PDF/音频/视频预览 | `Microsoft.Web.WebView2-LICENSE.txt` / `Microsoft.Web.WebView2-NOTICE.txt` |
+| Microsoft.Web.WebView2 | 1.0.4370.26 | Microsoft 许可（BSD 风格） | 内嵌 Microsoft Edge WebView2，承载 Microsoft 官方 OneDrive 登录、后台令牌刷新，以及 PDF/音频/视频预览 | `Microsoft.Web.WebView2-LICENSE.txt` / `Microsoft.Web.WebView2-NOTICE.txt` |
 | System.Security.Cryptography.ProtectedData | 8.0.0 | MIT | Windows DPAPI 网页令牌与 Cookie 快照加密 | `ProtectedData-LICENSE.txt` |
 | SkiaSharp | 2.88.7 | MIT | 2D 图形渲染（Avalonia 依赖） | `SkiaSharp-LICENSE.txt` |
 | Skia | 随 SkiaSharp | BSD 3-Clause | SkiaSharp 原生渲染引擎 | `Skia-BSD-3-Clause.txt` |
@@ -51,6 +52,7 @@ licenses/
 ├─ dotnet-runtime-LICENSE.txt
 ├─ HarfBuzz-MIT.txt
 ├─ HarfBuzzSharp-LICENSE.txt
+├─ Iconoir-MIT.txt
 ├─ Inter-OFL-1.1.txt
 ├─ Microsoft.Web.WebView2-LICENSE.txt
 ├─ Microsoft.Web.WebView2-NOTICE.txt
@@ -69,6 +71,9 @@ licenses/
 - Inter: <https://github.com/rsms/inter/blob/master/LICENSE.txt>
 - .NET: <https://github.com/dotnet/runtime/blob/main/LICENSE.TXT>
 
-## 4. UI 设计参考
+## 5. UI 设计参考
 
-- **ScreenBench / Relaydesk**：MIT License，用于 BetterOneDrive 的暖亚麻/深松青视觉语言、桌面工作台布局与设计规则参考。项目地址：https://github.com/xintu1314/screenbench ，许可证文件：ScreenBench-LICENSE.txt。
+- **Arke**：AGPL-3.0，用于 BetterOneDrive 的深色工作台视觉与布局参考。项目地址：https://github.com/Koimsurai/Arke 。
+  - 本次改造**未复制** Arke 的 Rust/GPUI 源码、图标或图片素材，因此 Arke 代码不随本项目分发，也不改变本项目的许可证。
+  - 若未来复制任何 Arke 代码或资产，必须同时附带 AGPL-3.0 许可证全文、保留版权声明，并更新本声明与发布包中的许可证文件。
+- **ScreenBench / Relaydesk**：MIT License，早期桌面工作台布局与设计规则参考。项目地址：https://github.com/xintu1314/screenbench ，许可证文件：ScreenBench-LICENSE.txt。

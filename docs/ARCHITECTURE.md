@@ -1,6 +1,6 @@
 # 架构说明
 
-BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.4 使用 **浏览器 Cookie 登录 + 原生文件管理**：
+BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.6 使用 **浏览器 Cookie 登录 + 原生文件管理**：
 
 - Windows 平台壳用内嵌 Microsoft Edge WebView2 打开 **Microsoft 官方 OneDrive 登录页**。
 - 登录成功后，从官方页面读取其 `Identity.OAuth` 网页令牌及 `onedrive.live.com` Cookie。
@@ -9,7 +9,7 @@ BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结�
 - 不需要应用程序 ID、租户、客户端密钥或 Entra 应用注册。
 
 > Microsoft Graph 使用 OAuth 访问令牌，不接受浏览器 Cookie。因此 Cookie 登录下无法直接使用 Graph。
-> 1.0.4 选择调用 Microsoft 官方网页自己的 `_api/v2.0` 同源接口。该接口不是稳定公开 API，是当前实现的主要兼容性风险。
+> 1.0.6 选择调用 Microsoft 官方网页自己的 `_api/v2.0` 同源接口。该接口不是稳定公开 API，是当前实现的主要兼容性风险。
 
 ## 1. 设计原则
 
@@ -26,7 +26,7 @@ BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结�
 ```text
 ┌────────────────────────────────────────────────────┐
 │ BetterOneDrive.Desktop                             │
-│ Avalonia 启动、WebView2 登录窗口、离屏令牌刷新     │
+│ Avalonia 启动、WebView2 认证子进程、令牌刷新       │
 │ Windows: DPAPI 加密；未来 macOS/Android 平台实现   │
 └──────────────────────┬─────────────────────────────┘
                        │ 引用
@@ -47,38 +47,45 @@ BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结�
 | --- | --- | --- |
 | `BetterOneDrive.Core` | `net8.0` | 网页会话、OneDrive 文件 API、模型、DPAPI 存储 |
 | `BetterOneDrive.UI` | `net8.0` | 原生文件管理器、ViewModel、对话框与主题 |
-| `BetterOneDrive.Desktop` | `net8.0` | 桌面启动、WebView2 登录与令牌刷新 |
+| `BetterOneDrive.Desktop` | `net8.0` | 桌面启动、WebView2 登录子进程与令牌刷新 |
 | `BetterOneDrive.Core.Tests` | `net8.0` | Core 单元测试（xUnit v3） |
 
 依赖方向：`Desktop → UI → Core`。
 
-> 仓库保留早期 OAuth/Graph 代码仅用于历史兼容与测试参考；1.0.4 主程序不再使用它们。
+> 仓库保留早期 OAuth/Graph 代码仅用于历史兼容与测试参考；1.0.6 主程序不再使用它们。
 
 ## 3. 登录与令牌刷新
 
+登录界面与认证后端完全分离。`LoginView` 只负责呈现，`LoginViewModel` 是唯一的状态机。
+
 | 类型 | 作用 |
 | --- | --- |
+| `LoginViewModel` | 检测、选择、连接、取消、重试、错误与成功事件；不依赖窗口 |
+| `LoginView` | 单列 Apple 风格登录面板；账号行、进度、内联错误 |
 | `IWebAuthProvider` | 平台无关的浏览器登录/恢复/刷新接口 |
-| `WebView2WebAuthProvider` | Windows 实现：可见登录窗口 + 离屏刷新窗口 |
-| `WebView2LoginWindow` | 显示 Microsoft 官方登录页，读取登录后的网页会话 |
-| `WebView2TokenWindow` | 2×2 离屏窗口，仅用于恢复/刷新网页令牌与 Cookie |
-| `WebView2SessionReader` | 从 `localStorage` 读取 `Identity.OAuth` 令牌，并读取 OneDrive Cookie |
+| `NativeWebView2AuthProvider` | Windows 实现；账号 Cookie 复用、可见/隐藏登录、刷新 |
+| `BrowserCookieScanner` | 扫描 Chrome/Edge/Firefox 等浏览器配置与账号提示 |
+| `WebViewAuthBroker` | 在独立子进程中运行 WebView2；管理员主程序经 `runas /trustlevel` 降权 |
+| `NativeWebView2Session` | 原生 STA 线程、Win32 窗口、WebView2 控制器与页面令牌桥 |
+| `WebView2SessionReader` | 从页面桥接收 `Identity.OAuth` 令牌并补齐 OneDrive Cookie |
 | `WebTokenStore` | `session.web` 读写；Windows DPAPI 加密 |
 | `WebAuthService` | 会话生命周期、缓存、持久化、退出登录 |
 
 登录流程：
 
-1. `WebView2LoginWindow` 导航到 `https://onedrive.live.com/my`。
-2. 用户在 Microsoft 官方登录页完成认证。
-3. 页面进入 OneDrive 后，`WebView2SessionReader` 读取：
-   - `Identity.OAuth...|https://api.onedrive.com||` 中的网页访问令牌；
-   - `https://onedrive.live.com/` 适用的 Cookie。
-4. `WebAuthService` 将令牌、过期时间与 Cookie 快照交给 `WebTokenStore`，用 DPAPI 加密。
-5. 后续请求由 `OneDriveWebClient` 使用 `Authorization: Bearer` + `Cookie` 调用 OneDrive 文件接口。
-6. 令牌过期或 API 返回 401 时，`WebView2TokenWindow` 离屏刷新；仍失败则提示重新登录。
+1. 启动时只尝试 `WebTokenStore` 中的加密会话；不做 WebView2 静默探测。
+2. 没有可用会话时，`LoginViewModel` 扫描浏览器账号并显示邮箱、浏览器与配置。
+3. 选择“使用此账号”后，`NativeWebView2AuthProvider` 在隐藏子进程中导入该配置的 Cookie。
+4. 如果 Cookie 仍能产生有效令牌，直接完成；否则打开 Microsoft 官方登录页并预填账号。
+5. 选择“登录其他 Microsoft 账户”时清空应用 WebView2 配置，打开 `login.live.com`。
+6. 登录子进程安装页面消息桥：登录页脚本每 900 ms 检查 `Identity.OAuth...|https://api.onedrive.com||`，发现令牌后主动 `postMessage` 给宿主；宿主补齐 OneDrive Cookie 后自动关闭，父进程收到结果并切换到文件管理器。
+   不再使用会在登录页导航时卡住的 `ExecuteScriptAsync` 轮询。若登录页仍停留在 `login.live.com` 但已出现 `FedAuth`/`RPSSecAuth`，宿主会主动导航到 OneDrive 完成令牌读取。
+7. `WebAuthService` 将令牌、过期时间与 Cookie 快照交给 `WebTokenStore`，用 DPAPI 加密。
+8. 后续请求由 `OneDriveWebClient` 使用 `Authorization: Bearer` + `Cookie` 调用 OneDrive 文件接口。
+9. 令牌过期或 API 返回 401 时，`NativeWebView2AuthProvider.RefreshAsync` 在隐藏子进程中刷新；仍失败则回到登录面板。
 
-> `WebView2TokenWindow` 通过 `Position = (-32000, -32000)`、`ShowInTaskbar = false` 保持不可见，
-> 不参与主界面布局，也不显示 OneDrive 网页。
+> 登录 WebView2 不在 Avalonia 主窗口内创建。主窗口消息循环下控制器可能返回 `RPC_E_DISCONNECTED`，
+> 因此认证始终通过短命子进程执行；子进程结束即释放 WebView2 环境。
 
 ## 4. 原生文件 API
 
@@ -120,7 +127,7 @@ GET    /_api/v2.0/drive/items/{id}/content
 - 传输进度与错误展示；
 - 拖拽上传（`MainWindow.axaml.cs`）。
 
-主界面不包含 WebView2 控件。WebView2 只存在于 Desktop 的认证窗口和独立预览窗口中。
+主界面不包含 WebView2 控件。登录 WebView2 只存在于短命认证子进程中；文件预览的 WebView2 在独立预览窗口内，使用独立 Profile。
 
 ## 5.1 缓存式文件预览
 

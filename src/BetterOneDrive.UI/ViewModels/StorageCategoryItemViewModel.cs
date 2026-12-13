@@ -16,11 +16,11 @@ public sealed class StorageCategoryItemViewModel
         Brush = new SolidColorBrush(Color.Parse(key switch
         {
             "images" => "#8B5CF6",
-            "videos" => "#EF4444",
-            "audio" => "#10B981",
-            "documents" => "#4A7DFF",
-            "archives" => "#B7791F",
-            _ => "#64748B"
+            "videos" => "#E5484D",
+            "audio" => "#D6409F",
+            "documents" => "#2563EB",
+            "archives" => "#B45309",
+            _ => "#8A8A8F"
         }));
     }
 

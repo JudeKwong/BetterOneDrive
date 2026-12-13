@@ -1,9 +1,25 @@
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using BetterOneDrive.Core.Models;
 using BetterOneDrive.Core.Web;
 
 namespace BetterOneDrive.UI.Services;
 
 public sealed record CloudFolderSelection(string Path, string Name);
+
+public sealed record FileDetailsInfo(
+    string Name,
+    string TypeLabel,
+    string DetailLine,
+    string SizeText,
+    string ModifiedText,
+    string CreatedText,
+    string Location,
+    string? WebUrl,
+    bool IsFolder,
+    Bitmap? Thumbnail,
+    Geometry Icon,
+    IBrush IconBrush);
 
 
 public interface IUserDialogService
@@ -21,6 +37,8 @@ public interface IUserDialogService
         bool destructive = false);
 
     Task ShowMessageAsync(string title, string message);
+
+    Task ShowFileDetailsAsync(FileDetailsInfo details);
 
     Task<bool> ShowUserDetailsAsync(string accountName, string quotaText, string appVersion);
 

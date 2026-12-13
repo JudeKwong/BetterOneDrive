@@ -11,17 +11,26 @@ internal static class WebView2SessionReader
 {
     private const string OneDriveCookieUri = "https://onedrive.live.com/";
 
-    public static async Task<WebAuthSession?> ReadAsync(CoreWebView2 core)
+    /// <summary>
+    /// Completes a token received from the injected page bridge by attaching the OneDrive cookies
+    /// that belong to the same WebView2 profile.
+    /// </summary>
+    public static async Task<WebAuthSession?> CompleteAsync(
+        CoreWebView2 core,
+        WebAuthSession token)
     {
-        var json = await core.ExecuteScriptAsync(WebView2TokenReader.Script).ConfigureAwait(true);
-        var token = WebView2TokenReader.TryParse(json);
-        if (token is null)
+        var cookiesTask = core.CookieManager.GetCookiesAsync(OneDriveCookieUri);
+        var completed = await Task.WhenAny(
+                cookiesTask,
+                Task.Delay(TimeSpan.FromSeconds(3)))
+            .ConfigureAwait(true);
+        if (completed != cookiesTask)
         {
+            AppLog.Info("Reading OneDrive cookies from the page bridge timed out; will retry.");
             return null;
         }
 
-        var cookies = await core.CookieManager.GetCookiesAsync(OneDriveCookieUri)
-            .ConfigureAwait(true);
+        var cookies = await cookiesTask.ConfigureAwait(true);
         var cookieHeader = string.Join(
             "; ",
             cookies
@@ -34,7 +43,8 @@ internal static class WebView2SessionReader
             return null;
         }
 
-        AppLog.Info($"Read OneDrive web session ({cookies.Count} cookies, token valid until {token.ExpiresAtUtc:O}).");
+        AppLog.Info(
+            $"Read OneDrive web session from the page bridge ({cookies.Count} cookies, token valid until {token.ExpiresAtUtc:O}).");
         return token with { CookieHeader = cookieHeader };
     }
 }

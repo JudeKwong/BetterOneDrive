@@ -1,22 +1,43 @@
 <svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="a" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(950 40) rotate(125) scale(720 620)"><stop stop-color="#2F80ED" stop-opacity=".46"/><stop offset="1" stop-color="#07101C" stop-opacity="0"/></radialGradient>
-    <linearGradient id="b" x1="96" y1="82" x2="1104" y2="576" gradientUnits="userSpaceOnUse"><stop stop-color="#132944"/><stop offset="1" stop-color="#0A1525"/></linearGradient>
-    <linearGradient id="c" x1="118" y1="0" x2="410" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#3B8BFF"/><stop offset="1" stop-color="#66C7FF"/></linearGradient>
-    <filter id="d" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="22" stdDeviation="28" flood-color="#000" flood-opacity=".45"/></filter>
-  </defs>
-  <rect width="1200" height="630" fill="#07101C"/><rect width="1200" height="630" fill="url(#a)"/>
-  <circle cx="1125" cy="80" r="260" stroke="#5EA7FF" stroke-opacity=".12"/><circle cx="1125" cy="80" r="190" stroke="#5EA7FF" stroke-opacity=".12"/>
-  <rect x="64" y="64" width="1072" height="502" rx="32" fill="url(#b)" stroke="#9AC6FF" stroke-opacity=".18" filter="url(#d)"/>
-  <rect x="96" y="96" width="70" height="70" rx="20" fill="#152C4B" stroke="#7EBAFF" stroke-opacity=".3"/>
-  <path d="M116 145C128 145 136 136 136 124C136 112 128 104 117 104C106 104 97 112 97 123C97 133 105 141 116 142V145Z" fill="#6CB9FF"/><path d="M116 111V128M116 128L109 121M116 128L123 121M105 136H127" stroke="#07101C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="184" y="123" fill="#F4F8FF" font-size="30" font-weight="700" font-family="Segoe UI, Arial, sans-serif">BetterOneDrive</text>
-  <text x="184" y="151" fill="#8EA7C5" font-size="16" font-family="Segoe UI, Arial, sans-serif">原生 OneDrive Windows 文件管理器</text>
-  <text x="96" y="264" fill="#F5F9FF" font-size="58" font-weight="750" letter-spacing="-2" font-family="Segoe UI, Arial, sans-serif">更顺手的 OneDrive</text>
-  <text x="96" y="332" fill="#8FBFFF" font-size="58" font-weight="750" letter-spacing="-2" font-family="Segoe UI, Arial, sans-serif">文件管理体验。</text>
-  <text x="96" y="392" fill="#9FB2CA" font-size="20" font-family="Segoe UI, Arial, sans-serif">浏览器登录 · 原生文件管理 · 快速预览 · 批量传输</text>
-  <rect x="96" y="444" width="190" height="54" rx="15" fill="url(#c)"/><text x="132" y="478" fill="#061326" font-size="17" font-weight="700" font-family="Segoe UI, Arial, sans-serif">Windows x64</text>
-  <rect x="302" y="444" width="230" height="54" rx="15" fill="#FFFFFF" fill-opacity=".05" stroke="#9AC6FF" stroke-opacity=".14"/><text x="337" y="478" fill="#DCE8F7" font-size="17" font-family="Segoe UI, Arial, sans-serif">正式版 1.0.4</text>
-  <g opacity=".95"><rect x="704" y="208" width="360" height="290" rx="22" fill="#0B1728" stroke="#A4CBFF" stroke-opacity=".18"/><rect x="704" y="208" width="360" height="42" rx="22" fill="#122238"/><circle cx="727" cy="229" r="5" fill="#FF6A61"/><circle cx="744" cy="229" r="5" fill="#FFC24D"/><circle cx="761" cy="229" r="5" fill="#4ED47A"/><rect x="726" y="274" width="106" height="42" rx="9" fill="#103B6B"/><rect x="726" y="334" width="106" height="20" rx="5" fill="#143153"/><rect x="726" y="366" width="88" height="20" rx="5" fill="#143153"/><rect x="854" y="274" width="176" height="10" rx="5" fill="#44698D"/><rect x="854" y="299" width="140" height="8" rx="4" fill="#253D58"/><rect x="854" y="331" width="176" height="48" rx="10" fill="#12243A"/><rect x="870" y="347" width="104" height="8" rx="4" fill="#6485A6"/><rect x="854" y="398" width="176" height="48" rx="10" fill="#12243A"/><rect x="870" y="414" width="124" height="8" rx="4" fill="#6485A6"/><rect x="854" y="461" width="176" height="8" rx="4" fill="#19344F"/><rect x="854" y="461" width="118" height="8" rx="4" fill="#63B7FF"/></g>
-  <text x="96" y="548" fill="#657B96" font-size="13" font-family="Segoe UI, Arial, sans-serif">betteronedrive.JudeKwong.com</text>
+  <rect width="1200" height="630" fill="#F5F5F7"/>
+  <rect x="48" y="56" width="1104" height="518" rx="26" fill="#FFFFFF" stroke="#D2D2D7"/>
+  <image href="betteronedrive.png" x="84" y="92" width="56" height="56"/>
+  <text x="154" y="116" fill="#1D1D1F" font-size="30" font-weight="700" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">BetterOneDrive</text>
+  <text x="154" y="143" fill="#6E6E73" font-size="16" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">原生 OneDrive Windows 文件管理器</text>
+  <text x="84" y="258" fill="#1D1D1F" font-size="52" font-weight="700" letter-spacing="-1.5" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">OneDrive，</text>
+  <text x="84" y="324" fill="#6E6E73" font-size="52" font-weight="700" letter-spacing="-1.5" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">用 Windows 方式管理。</text>
+  <text x="86" y="379" fill="#6E6E73" font-size="19" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">浏览器登录 · 原生文件管理 · 快速预览 · 批量传输</text>
+  <rect x="84" y="434" width="252" height="54" rx="14" fill="#0071E3"/>
+  <text x="112" y="468" fill="#FFFFFF" font-size="17" font-weight="700" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">Windows 10 / 11 · x64</text>
+  <rect x="352" y="434" width="200" height="54" rx="14" fill="#FFFFFF" stroke="#D2D2D7"/>
+  <text x="380" y="468" fill="#1D1D1F" font-size="17" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">正式版 1.0.6</text>
+  <rect x="664" y="190" width="452" height="352" rx="18" fill="#FFFFFF" stroke="#D2D2D7"/>
+  <path d="M664 208a18 18 0 0 1 18-18h416a18 18 0 0 1 18 18v22H664v-22Z" fill="#F0F0F3"/>
+  <path d="M664 230h452" stroke="#D2D2D7"/>
+  <text x="680" y="217" fill="#6E6E73" font-size="10" font-weight="600" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">BetterOneDrive</text>
+  <path d="M1038 212h10M1062 207h10v10h-10zM1086 207l10 10m0-10-10 10" stroke="#6E6E73" stroke-width="1"/>
+  <rect x="664" y="230" width="120" height="312" fill="#F0F0F3"/>
+  <path d="M784 230v312" stroke="#D2D2D7"/>
+  <rect x="676" y="246" width="96" height="28" rx="8" fill="#EEF5FF"/>
+  <text x="686" y="264" fill="#0066CC" font-size="10" font-weight="600" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">我的文件</text>
+  <text x="686" y="302" fill="#6E6E73" font-size="10" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">回收站</text>
+  <text x="686" y="330" fill="#6E6E73" font-size="10" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">同步空间</text>
+  <text x="686" y="358" fill="#6E6E73" font-size="10" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">传输任务</text>
+  <rect x="676" y="432" width="96" height="36" rx="8" fill="#FFFFFF"/>
+  <text x="686" y="446" fill="#6E6E73" font-size="8" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">存储空间</text>
+  <text x="686" y="459" fill="#1D1D1F" font-size="9" font-weight="600" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">38.4 GB / 1 TB</text>
+  <rect x="686" y="474" width="76" height="4" rx="2" fill="#D2D2D7"/>
+  <text x="800" y="258" fill="#1D1D1F" font-size="12" font-weight="600" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">我的文件</text>
+  <rect x="862" y="242" width="146" height="26" rx="7" fill="#F0F0F3" stroke="#D2D2D7"/>
+  <text x="872" y="259" fill="#6E6E73" font-size="9" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">搜索文件</text>
+  <rect x="1020" y="242" width="60" height="26" rx="7" fill="#0071E3"/>
+  <text x="1029" y="259" fill="#FFFFFF" font-size="9" font-weight="600" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">上传</text>
+  <text x="800" y="293" fill="#6E6E73" font-size="9" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">我的文件 / 设计资料</text>
+  <g font-family="Segoe UI, Microsoft YaHei UI, sans-serif">
+    <text x="826" y="327" fill="#1D1D1F" font-size="9" font-weight="600">项目资料</text><text x="948" y="327" fill="#6E6E73" font-size="8">今天 12:34</text><text x="1022" y="327" fill="#6E6E73" font-size="8">—</text><text x="1068" y="327" fill="#6E6E73" font-size="8">文件夹</text>
+    <text x="826" y="361" fill="#1D1D1F" font-size="9" font-weight="600">产品视觉稿.png</text><text x="948" y="361" fill="#6E6E73" font-size="8">今天 11:08</text><text x="1022" y="361" fill="#6E6E73" font-size="8">8.4 MB</text><text x="1068" y="361" fill="#6E6E73" font-size="8">图片</text>
+    <text x="826" y="395" fill="#1D1D1F" font-size="9" font-weight="600">演示视频.mp4</text><text x="948" y="395" fill="#6E6E73" font-size="8">昨天 20:16</text><text x="1022" y="395" fill="#6E6E73" font-size="8">126 MB</text><text x="1068" y="395" fill="#6E6E73" font-size="8">视频</text>
+    <text x="826" y="429" fill="#1D1D1F" font-size="9" font-weight="600">发布说明.docx</text><text x="948" y="429" fill="#6E6E73" font-size="8">12 月 10 日</text><text x="1022" y="429" fill="#6E6E73" font-size="8">42 KB</text><text x="1068" y="429" fill="#6E6E73" font-size="8">文档</text>
+  </g>
+  <text x="84" y="548" fill="#6E6E73" font-size="13" font-family="Segoe UI, Microsoft YaHei UI, sans-serif">betteronedrive.JudeKwong.com</text>
 </svg>

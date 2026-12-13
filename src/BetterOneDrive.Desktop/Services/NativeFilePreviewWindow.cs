@@ -27,21 +27,21 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         CanResize = true;
-        Background = Brush("#10151D");
+        Background = UiTheme.Background;
 
         var title = new TextBlock
         {
             Text = request.FileName,
             FontSize = 15,
             FontWeight = FontWeight.SemiBold,
-            Foreground = Brush("#EDF2F9"),
+            Foreground = UiTheme.Text,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         var subtitle = new TextBlock
         {
             Text = BuildSubtitle(request),
             FontSize = 11.5,
-            Foreground = Brush("#8FA0B8"),
+            Foreground = UiTheme.Muted,
             Margin = new Thickness(0, 3, 0, 0),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -54,7 +54,7 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         };
         if (hasPrevious)
         {
-            var previous = new Button { Content = "◀", Padding = new Thickness(10, 6) };
+            var previous = UiTheme.IconButton(IconoirIcons.Back, "上一项");
             previous.Click += (_, _) =>
             {
                 NavigationResult = PreviewNavigationDirection.Previous;
@@ -64,7 +64,7 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         }
         if (hasNext)
         {
-            var next = new Button { Content = "▶", Padding = new Thickness(10, 6) };
+            var next = UiTheme.IconButton(IconoirIcons.Forward, "下一项");
             next.Click += (_, _) =>
             {
                 NavigationResult = PreviewNavigationDirection.Next;
@@ -78,10 +78,11 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
             Children = { headerText, navigation }
         };
-        Grid.SetColumn(navigation, 1);        var header = new Border
+        Grid.SetColumn(navigation, 1);
+        var header = new Border
         {
-            Background = Brush("#18202B"),
-            BorderBrush = Brush("#27313F"),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(18, 12),
             Child = headerGrid
@@ -92,7 +93,7 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         {
             content = new Border
             {
-                Background = Brush("#0B1220"),
+                Background = Brushes.Black,
                 Padding = new Thickness(14),
                 Child = new Image
                 {
@@ -113,8 +114,8 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
                 TextWrapping = TextWrapping.NoWrap,
                 FontFamily = new FontFamily("Cascadia Mono, Consolas, monospace"),
                 FontSize = 12,
-                Background = Brush("#0B1220"),
-                Foreground = Brush("#D9E2F0"),
+                Background = Brushes.Black,
+                Foreground = Brushes.White,
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(16),
                 HorizontalContentAlignment = HorizontalAlignment.Left,
@@ -125,7 +126,7 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         {
             content = new Border
             {
-                Background = Brush("#0B1220"),
+                Background = UiTheme.Surface,
                 Padding = new Thickness(32),
                 Child = new StackPanel
                 {
@@ -139,7 +140,7 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
                             Text = unsupportedMessage ?? "此格式暂不支持内嵌预览。",
                             FontSize = 15,
                             FontWeight = FontWeight.SemiBold,
-                            Foreground = Brush("#EDF2F9"),
+                            Foreground = UiTheme.Text,
                             TextAlignment = TextAlignment.Center,
                             TextWrapping = TextWrapping.Wrap
                         },
@@ -147,7 +148,7 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
                         {
                             Text = "可下载文件后使用对应应用打开，或在 OneDrive 网页中打开。",
                             FontSize = 12,
-                            Foreground = Brush("#8FA0B8"),
+                            Foreground = UiTheme.Muted,
                             TextAlignment = TextAlignment.Center,
                             TextWrapping = TextWrapping.Wrap
                         }
@@ -159,14 +160,14 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         var footer = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Background = Brush("#18202B"),
+            Background = UiTheme.Surface,
             Margin = new Thickness(0, 1, 0, 0)
         };
         var hint = new TextBlock
         {
             Text = image is not null ? "图片预览" : !string.IsNullOrWhiteSpace(text) ? "文本预览（只读）" : "文件信息",
             FontSize = 11,
-            Foreground = Brush("#8FA0B8"),
+            Foreground = UiTheme.Muted,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(18, 0, 0, 0)
         };
@@ -179,7 +180,7 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         };
         if (openWeb is not null)
         {
-            var openButton = new Button { Content = "在 OneDrive 中打开", Padding = new Thickness(14, 6) };
+            var openButton = new Button { Content = "在 OneDrive 中打开", Padding = new Thickness(14, 6), Classes = { "secondary" } };
             openButton.Click += (_, _) => openWeb();
             footerButtons.Children.Add(openButton);
         }
@@ -189,8 +190,8 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         Grid.SetColumn(footerButtons, 1);
         var footerBorder = new Border
         {
-            Background = Brush("#18202B"),
-            BorderBrush = Brush("#27313F"),
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Child = footer
         };
@@ -225,5 +226,4 @@ internal sealed class NativeFilePreviewWindow : Window, INavigationPreviewWindow
         return unit == 0 ? $"{bytes} B" : $"{value:F1} {units[unit]}";
     }
 
-    private static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
 }

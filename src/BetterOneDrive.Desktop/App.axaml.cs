@@ -45,7 +45,7 @@ public partial class App : Application
             var webViewProfile = Path.Combine(paths.DataDirectory, "WebView2");
 
             IWebAuthProvider authProvider = OperatingSystem.IsWindows()
-                ? new WebView2WebAuthProvider(webViewProfile)
+                ? new NativeWebView2AuthProvider(webViewProfile)
                 : new UnavailableWebAuthProvider();
 
             var tokenStore = new WebTokenStore(paths, new DpapiTokenProtector());
@@ -106,5 +106,4 @@ public partial class App : Application
 
         base.OnFrameworkInitializationCompleted();
     }
-
 }
