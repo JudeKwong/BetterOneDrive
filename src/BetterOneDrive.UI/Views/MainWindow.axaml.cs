@@ -177,6 +177,8 @@ public partial class MainWindow : Window
         var maximized = WindowState == WindowState.Maximized;
         WindowFrame.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(8);
         WindowFrame.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+        // The glass sheet is clipped by the frame, so its shape has to follow the same radius.
+        WindowGlass.CornerRadius = maximized ? 0 : 8;
         NativeWindowChrome.Apply(this);
     }
 

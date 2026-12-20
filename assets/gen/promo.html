@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>宣传图模板 · 1200×630</title>
+<style>
+  :root {
+    --ink: #1D1D1F;
+    --ink-2: #5A5A60;
+    --ink-3: #8E8E93;
+    --accent: #0071EC;
+    --rule: rgba(0, 0, 0, .08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #F2F2F7; }
+
+  /* 画布：固定尺寸 + 内边距画在元素内部，保证导出不贴边 */
+  [data-export] {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    padding: 64px;
+    background: linear-gradient(180deg, #FCFCFE 0%, #F3F3F8 100%);
+    font-family: "Inter", "Segoe UI Variable Display", "Segoe UI",
+                 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink);
+  }
+  /* 环境光：两团低饱和色雾，比廉价紫蓝渐变克制 */
+  .glow { position: absolute; border-radius: 50%; filter: blur(70px); pointer-events: none; }
+  .g1 { width: 620px; height: 420px; left: -160px; top: -180px; background: rgba(0, 113, 236, .16); }
+  .g2 { width: 560px; height: 400px; right: -140px; bottom: -190px; background: rgba(255, 122, 182, .14); }
+
+  .inner {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 72px;
+  }
+
+  /* ---------- 左栏 ---------- */
+  .left { width: 560px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .appicon { width: 44px; height: 44px; border-radius: 12px; display: block;
+             box-shadow: 0 4px 14px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .06); }
+  .wordmark { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+
+  .copy { display: flex; flex-direction: column; gap: 18px; }
+  h1 { font-size: 46px; line-height: 1.2; font-weight: 660; letter-spacing: -0.022em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .sub { font-size: 17px; line-height: 1.6; color: var(--ink-2); }
+
+  .chips { display: flex; gap: 8px; }
+  .chip {
+    font-size: 12.5px; font-weight: 500; color: var(--ink-2);
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, .8);
+    border: 1px solid rgba(0, 0, 0, .06);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .03);
+  }
+
+  /* ---------- 右栏：玻璃卡片 ---------- */
+  .right { position: relative; width: 440px; display: flex; justify-content: flex-end; }
+  .card {
+    position: relative;
+    width: 400px;
+    border-radius: 18px;
+    padding: 18px;
+    background: rgba(255, 255, 255, .72);
+    border: 1px solid rgba(0, 0, 0, .07);
+    box-shadow: 0 24px 60px -18px rgba(16, 24, 40, .22), 0 2px 6px rgba(16, 24, 40, .06);
+    backdrop-filter: blur(20px);
+  }
+  .card.back {
+    position: absolute; top: 26px; left: 8px; width: 400px; height: 240px;
+    background: rgba(255, 255, 255, .45); border-color: rgba(0, 0, 0, .04);
+    box-shadow: 0 18px 40px -20px rgba(16, 24, 40, .18);
+  }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+  .card-title { font-size: 13.5px; font-weight: 600; }
+  .card-meta { font-size: 11.5px; color: var(--ink-3); }
+
+  .row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid rgba(0, 0, 0, .045); }
+  .row:last-of-type { border-bottom: 0; }
+  .ficon { width: 30px; height: 30px; border-radius: 8px; flex: none; display: grid; place-items: center; }
+  .ficon svg { width: 15px; height: 15px; display: block; }
+  .f-blue { background: rgba(0, 113, 236, .12); color: #0071EC; }
+  .f-gray { background: rgba(110, 110, 115, .12); color: #6E6E73; }
+  .f-green { background: rgba(30, 122, 52, .12); color: #1E7A34; }
+  .rtext { flex: 1; min-width: 0; }
+  .fname { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fmeta { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+  .status { font-size: 12px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .status.live { color: var(--accent); }
+
+  .total { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .total-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .total-label { font-size: 11.5px; color: var(--ink-3); }
+  .total-speed { font-size: 13px; font-weight: 640; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 999px; background: rgba(0, 0, 0, .07); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 62%; border-radius: 999px;
+              background: linear-gradient(90deg, #0A6FDB 0%, #3E9BFF 100%); }
+</style>
+</head>
+<body>
+<div data-export>
+  <div class="glow g1"></div>
+  <div class="glow g2"></div>
+
+  <div class="inner">
+    <div class="left">
+      <div class="brand">
+        <img class="appicon" src="assets/app-icon.png" alt="">
+        <span class="wordmark">BetterOneDrive</span>
+      </div>
+
+      <div class="copy">
+        <h1>把 OneDrive 做成<br><em>原生桌面</em>体验</h1>
+        <p class="sub">浏览器 Cookie 登录 · 8 路并发预加载<br>Liquid Glass 界面，默认跟随系统外观</p>
+      </div>
+
+      <div class="chips">
+        <span class="chip">Windows x64</span>
+        <span class="chip">开源</span>
+        <span class="chip">无需应用注册</span>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card back"></div>
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">传输中心</span>
+          <span class="card-meta">3 个任务</span>
+        </div>
+
+        <div class="row">
+          <div class="ficon f-blue">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V2.5M5 7.5 8 10.5l3-3"/><path d="M2.5 11v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V11"/></svg>
+          </div>
+          <div class="rtext">
+            <div class="fname">家庭照片.zip</div>
+            <div class="fmeta">1.2 GB · 下载中</div>
+          </div>
+          <div class="status live">42.6 MB/s</div>
+        </div>
+
+        <div class="row">
+          <div class="ficon f-green">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
+          </div>
+          <div class="rtext">
+            <div class="fname">设计稿.sketch</div>
+            <div class="fmeta">48 MB · 已完成</div>
+          </div>
+          <div class="status">完成</div>
+        </div>
+
+        <div class="row">
+          <div class="ficon f-gray">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5H4.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5.5z"/><path d="M9.5 2.5v3h3"/></svg>
+          </div>
+          <div class="rtext">
+            <div class="fname">会议录屏.mp4</div>
+            <div class="fmeta">320 MB · 上传中</div>
+          </div>
+          <div class="status">32%</div>
+        </div>
+
+        <div class="total">
+          <div class="total-head">
+            <span class="total-label">8 路并发 · 总速度</span>
+            <span class="total-speed">62.4 MB/s</span>
+          </div>
+          <div class="bar"><span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>document.fonts.ready.then(() => window.__READY__ = true);</script>
+</body>
+</html>

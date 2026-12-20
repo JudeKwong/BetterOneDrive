@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:icons="clr-namespace:BetterOneDrive.UI.Services"
+             xmlns:glass="clr-namespace:BetterOneDrive.UI.Glass"
              x:Class="BetterOneDrive.UI.Views.LoginView">
 
   <UserControl.Styles>
@@ -125,8 +126,10 @@
                    Text="使用这台电脑上已有的 Microsoft 账号，或打开 Microsoft 官方登录页。"
                    Classes="login-subtitle" />
 
-        <Border Margin="0,24,0,0" Classes="login-card">
-          <StackPanel Margin="26,24,26,22">
+        <Panel Margin="0,24,0,0">
+          <glass:LiquidGlassLayer Preset="Pane" CornerRadius="24" />
+          <Border Classes="login-card">
+            <StackPanel Margin="26,24,26,22">
 
             <!-- Detecting: one sentence, one progress line, no skeleton theatre. -->
             <StackPanel IsVisible="{Binding ShowDetecting}" Spacing="14">
@@ -298,7 +301,8 @@
               </Grid>
             </Border>
           </StackPanel>
-        </Border>
+          </Border>
+        </Panel>
 
         <StackPanel Margin="0,18,0,0" Orientation="Horizontal" Spacing="7"
                     HorizontalAlignment="Center">

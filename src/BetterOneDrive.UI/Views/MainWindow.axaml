@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:icons="clr-namespace:BetterOneDrive.UI.Services"
+        xmlns:glass="clr-namespace:BetterOneDrive.UI.Glass"
         xmlns:views="using:BetterOneDrive.UI.Views"
         x:Class="BetterOneDrive.UI.Views.MainWindow"
         Title="BetterOneDrive — 原生 OneDrive 文件管理"
@@ -33,7 +34,10 @@
           CornerRadius="8" ClipToBounds="True"
           BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1">
   <Grid RowDefinitions="48,*">
-    <Border Grid.RowSpan="2" Background="{DynamicResource GlassGlowBrush}" IsHitTestVisible="False" />
+    <!-- Liquid glass: one capture of the desktop behind this window feeds every sheet below.
+         The window sheet paints the material full-bleed; the ambient gradient stays behind it
+         so the window still looks right when glass is off or unavailable. -->
+    <glass:LiquidGlassLayer Grid.RowSpan="2" x:Name="WindowGlass" Preset="Window" CornerRadius="8" />
     <!-- ============================ TITLE BAR ============================ -->
     <!-- The functional layer: monochrome controls, no brand colour, one search field. -->
     <Grid x:Name="AppTitleBar" Grid.Row="0" Margin="16,0,8,0"
@@ -111,13 +115,16 @@
 
     <!-- ============================ SIGNED IN ============================ -->
     <Grid Grid.Row="1" IsVisible="{Binding IsSignedIn}" ColumnDefinitions="236,*" Margin="8,0,8,8">
-      <!-- Glass sidebar: a translucent sheet over the ambient backdrop. Navigation is the
-           only chrome inside it; the selected row is a quiet neutral fill, not an accent block. -->
-      <Border Grid.Column="0" Background="{DynamicResource GlassSidebarBrush}"
-              BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
-              CornerRadius="14" ClipToBounds="True"
-              BoxShadow="inset 0 1 0 0 #26FFFFFF, 0 14 40 0 #1A000000">
-        <Grid Margin="8,10,8,8" RowDefinitions="*,Auto">
+      <!-- Glass sidebar: its own pane of glass over the same desktop frame, with a light film
+           above it so navigation text stays legible on any wallpaper. Navigation is the only
+           chrome inside it; the selected row is a quiet neutral fill, not an accent block. -->
+      <Panel Grid.Column="0">
+        <glass:LiquidGlassLayer Preset="Pane" CornerRadius="14" />
+        <Border Background="{DynamicResource GlassSidebarBrush}"
+                BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                CornerRadius="14" ClipToBounds="True"
+                BoxShadow="inset 0 1 0 0 #26FFFFFF, 0 14 40 0 #1A000000">
+          <Grid Margin="8,10,8,8" RowDefinitions="*,Auto">
         <StackPanel>
           <TextBlock Text="工作区" Classes="sidebarHeader" Margin="10,8,0,6" />
           <ItemsControl ItemsSource="{Binding NavItems}">
@@ -191,15 +198,18 @@
             </StackPanel>
           </Button>
         </StackPanel>
-        </Grid>
-      </Border>
+          </Grid>
+        </Border>
+      </Panel>
 
-      <!-- Content sheet: high-opacity glass. Frost is enough to feel the material, but the
-           sheet stays legible, because file names are the content. -->
-      <Border Grid.Column="1" Margin="8,0,0,0" Background="{DynamicResource GlassContentBrush}"
-              BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="14"
-              ClipToBounds="True" BoxShadow="inset 0 1 0 0 #26FFFFFF, 0 14 40 0 #1A000000">
-        <Grid RowDefinitions="Auto,*,30">
+      <!-- Content sheet: a second pane of glass with a paper film on top, because file names are
+           the content and must stay legible over any wallpaper. -->
+      <Panel Grid.Column="1" Margin="8,0,0,0">
+        <glass:LiquidGlassLayer Preset="Pane" CornerRadius="14" />
+        <Border Background="{DynamicResource GlassContentBrush}"
+                BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1" CornerRadius="14"
+                ClipToBounds="True" BoxShadow="inset 0 1 0 0 #26FFFFFF, 0 14 40 0 #1A000000">
+          <Grid RowDefinitions="Auto,*,30">
           <!-- Pane bar: 48 high. Breadcrumbs are plain type, not a pill; the current folder is
                the only semibold segment, so the path reads as hierarchy instead of chrome. -->
           <Border Grid.Row="0" Height="48" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,0,1"
@@ -843,8 +853,9 @@
               <TextBlock Grid.Column="1" Text="{Binding AppVersion}" Classes="caption2" VerticalAlignment="Center" />
             </Grid>
           </Border>
-        </Grid>
-      </Border>
+          </Grid>
+        </Border>
+      </Panel>
     </Grid>
 
     <!-- ============================ LAUNCH OVERLAY ============================ -->

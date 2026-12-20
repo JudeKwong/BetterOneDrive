@@ -18,7 +18,17 @@ namespace BetterOneDrive.Desktop.Services;
 [SupportedOSPlatform("windows")]
 internal sealed class WebView2Host : NativeControlHost
 {
+    /// <summary>
+    /// 同一份 user data folder 只创建一个 WebView2 环境：环境创建会拉起浏览器进程，
+    /// 每开一个预览窗口重建一次要花几百毫秒到数秒，而且会丢掉 HTTP 缓存。
+    /// </summary>
+    private static readonly Dictionary<string, Task<CoreWebView2Environment>> SharedEnvironments =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly object SharedGate = new();
+
     private readonly string _userDataFolder;
+    private readonly bool _shareEnvironment;
     private readonly TaskCompletionSource<bool> _ready =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -28,9 +38,63 @@ internal sealed class WebView2Host : NativeControlHost
     private bool _initializationStarted;
     private bool _usingRootParent;
 
-    public WebView2Host(string userDataFolder)
+    /// <param name="userDataFolder">浏览器 profile 目录。</param>
+    /// <param name="shareEnvironment">
+    /// 复用进程内同一 profile 的环境（预览窗口用）。登录流程会在同一个 profile 上清理浏览数据，
+    /// 因此那里保持各建各的环境。
+    /// </param>
+    public WebView2Host(string userDataFolder, bool shareEnvironment = false)
     {
         _userDataFolder = userDataFolder;
+        _shareEnvironment = shareEnvironment;
+    }
+
+    /// <summary>取（必要时创建）某个 profile 的共享环境；失败时把缓存项丢掉，下次重试。</summary>
+    public static Task<CoreWebView2Environment> GetSharedEnvironmentAsync(string userDataFolder)
+    {
+        lock (SharedGate)
+        {
+            if (SharedEnvironments.TryGetValue(userDataFolder, out var existing))
+            {
+                return existing;
+            }
+
+            var created = CoreWebView2Environment.CreateAsync(null, userDataFolder);
+            SharedEnvironments[userDataFolder] = created;
+            return created;
+        }
+    }
+
+    /// <summary>
+    /// 应用启动时先把浏览器进程拉起来，第一次打开预览就不用等环境创建。
+    /// 立刻返回，失败只记日志（例如没装 WebView2 Runtime）。
+    /// </summary>
+    public static void Prewarm(string userDataFolder)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                Directory.CreateDirectory(userDataFolder);
+                await GetSharedEnvironmentAsync(userDataFolder).ConfigureAwait(false);
+                AppLog.Info("WebView2 preview environment prewarmed: " + userDataFolder);
+            }
+            catch (Exception ex)
+            {
+                ForgetEnvironment(userDataFolder);
+                AppLog.Info("WebView2 preview prewarm failed: " + ex.GetType().Name);
+            }
+        });
+    }
+
+    /// <summary>丢弃某个 profile 的共享环境（profile 目录要删除前调用）。</summary>
+    public static void ForgetEnvironment(string userDataFolder)
+    {
+        lock (SharedGate)
+        {
+            SharedEnvironments.Remove(userDataFolder);
+        }
     }
 
     /// <summary>Raised when WebView2 could not be created at all (runtime missing, etc.).</summary>
@@ -248,8 +312,23 @@ internal sealed class WebView2Host : NativeControlHost
         {
             await WaitForVisibleHostAsync().ConfigureAwait(true);
 
-            _environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder)
-                .ConfigureAwait(true);
+            if (_shareEnvironment)
+            {
+                try
+                {
+                    _environment = await GetSharedEnvironmentAsync(_userDataFolder).ConfigureAwait(true);
+                }
+                catch
+                {
+                    ForgetEnvironment(_userDataFolder);
+                    throw;
+                }
+            }
+            else
+            {
+                _environment = await CoreWebView2Environment.CreateAsync(null, _userDataFolder)
+                    .ConfigureAwait(true);
+            }
 
             try
             {

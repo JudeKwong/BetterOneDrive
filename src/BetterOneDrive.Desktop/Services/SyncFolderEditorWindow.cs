@@ -25,6 +25,7 @@ internal sealed class SyncFolderEditorWindow : Window
 
     public SyncFolderEditorWindow(IOneDriveClient client, SyncFolderSetting? existing)
     {
+        GlassWindows.Enable(this);
         _client = client;
         _model = existing is null ? new SyncFolderSetting() : Clone(existing);
         Title = existing is null ? "BetterOneDrive — 新建同步文件夹" : "BetterOneDrive — 编辑同步文件夹";

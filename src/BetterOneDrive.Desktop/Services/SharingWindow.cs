@@ -11,6 +11,7 @@ using Avalonia.Media;
 using BetterOneDrive.Core.Models;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Web;
+using BetterOneDrive.UI.Services;
 
 namespace BetterOneDrive.Desktop.Services;
 
@@ -27,6 +28,7 @@ internal sealed class SharingWindow : Window
 
     public SharingWindow(IOneDriveClient client, string itemId, string itemName)
     {
+        GlassWindows.Enable(this);
         _client = client;
         _itemId = itemId;
         _itemName = itemName;

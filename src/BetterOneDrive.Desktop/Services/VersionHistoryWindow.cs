@@ -10,6 +10,7 @@ using BetterOneDrive.Core.Models;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Utilities;
 using BetterOneDrive.Core.Web;
+using BetterOneDrive.UI.Services;
 
 namespace BetterOneDrive.Desktop.Services;
 
@@ -23,6 +24,7 @@ internal sealed class VersionHistoryWindow : Window
 
     public VersionHistoryWindow(IOneDriveClient client, string itemId, string itemName)
     {
+        GlassWindows.Enable(this);
         _client = client;
         _itemId = itemId;
         Title = "BetterOneDrive — 版本历史";

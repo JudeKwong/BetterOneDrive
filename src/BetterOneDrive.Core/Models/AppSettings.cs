@@ -1,3 +1,5 @@
+using BetterOneDrive.Core.Island;
+
 namespace BetterOneDrive.Core.Models;
 
 public sealed class AppSettings
@@ -7,6 +9,12 @@ public sealed class AppSettings
     public string Tenant { get; set; } = "common";
 
     public string Theme { get; set; } = "System";
+
+    /// <summary>
+    /// 液态玻璃材质：实时抓取窗口背后的桌面，做透镜折射、色散与边沿高光。
+    /// 为了让玻璃看到背后的内容，窗口会被排除出屏幕捕获 —— 开启期间截图/录屏里看不到窗口本身。
+    /// </summary>
+    public bool LiquidGlass { get; set; } = true;
 
     public string LastSection { get; set; } = "files";
 
@@ -37,6 +45,24 @@ public sealed class AppSettings
     public bool ExplorerContextMenu { get; set; }
 
     public bool ShowTransferNotifications { get; set; } = true;
+
+    /// <summary>
+    /// Push a WinIslands ("上岛") card when an upload/download/sync finishes. When enabled, the island
+    /// card replaces the in-app toast; if WinIslands is not reachable the toast is used again.
+    /// </summary>
+    public bool IslandNotificationsEnabled { get; set; } = true;
+
+    /// <summary>WinIslands 上岛 API port (settings → 上岛 API), default 9840.</summary>
+    public int IslandApiPort { get; set; } = IslandDefaults.Port;
+
+    /// <summary>Optional token; sent as X-WinIslands-Token when WinIslands requires one.</summary>
+    public string IslandApiToken { get; set; } = string.Empty;
+
+    /// <summary>How long a completion card stays on the island, in seconds.</summary>
+    public int IslandDurationSeconds { get; set; } = IslandDefaults.DurationSeconds;
+
+    /// <summary>Offer an "打开文件夹" button on download cards.</summary>
+    public bool IslandOpenFolderButton { get; set; } = true;
 
     public string ViewMode { get; set; } = "list";
 

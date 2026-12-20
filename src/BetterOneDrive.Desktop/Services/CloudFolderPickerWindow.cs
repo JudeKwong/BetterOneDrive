@@ -23,6 +23,7 @@ internal sealed class CloudFolderPickerWindow : Window
 
     public CloudFolderPickerWindow(IOneDriveClient client, string initialPath)
     {
+        GlassWindows.Enable(this);
         _client = client;
         _currentPath = OneDriveWebPaths.Normalize(initialPath);
         Title = "选择上传到 OneDrive 的文件夹";

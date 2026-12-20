@@ -10,9 +10,11 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using BetterOneDrive.Core.Island;
 using BetterOneDrive.Core.Models;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Utilities;
+using BetterOneDrive.UI.Glass;
 using BetterOneDrive.UI.Services;
 using Microsoft.Win32;
 
@@ -38,11 +40,18 @@ internal sealed class SettingsWindow : Window
     private readonly CheckBox _explorerMenu;
     private readonly ComboBox _preloadCount;
     private readonly ComboBox _theme;
+    private readonly CheckBox _liquidGlass;
     private readonly ComboBox _viewMode;
     private readonly ComboBox _conflictBehavior;
     private readonly ComboBox _concurrency;
     private readonly ComboBox _retryCount;
     private readonly ComboBox _bandwidth;
+    private readonly CheckBox _islandEnabled;
+    private readonly TextBox _islandPort;
+    private readonly TextBox _islandToken;
+    private readonly TextBox _islandDuration;
+    private readonly CheckBox _islandFolderButton;
+    private readonly TextBlock _islandStatus;
     private readonly Grid _generalPanel;
     private readonly Grid _transferPanel;
     private readonly Grid _cachePanel;
@@ -54,6 +63,7 @@ internal sealed class SettingsWindow : Window
 
     public SettingsWindow(IPreviewCacheService cache, AppSettings settings, string appVersion, Func<Task> onChanged)
     {
+        GlassWindows.Enable(this, 8);
         _cache = cache;
         _settings = settings;
         _appVersion = appVersion;
@@ -85,6 +95,7 @@ internal sealed class SettingsWindow : Window
         _viewMode = new ComboBox { ItemsSource = new[] { "列表", "缩略图网格" }, SelectedIndex = string.Equals(settings.ViewMode, "grid", StringComparison.OrdinalIgnoreCase) ? 1 : 0, Width = 160 };
         _preloadEnabled = new CheckBox { IsChecked = settings.DirectoryPreloadEnabled };
         _preloadCount = new ComboBox { ItemsSource = new[] { 12, 24, 48, 64, 96, 128 }, SelectedItem = NormalizePreload(settings.PreloadFolderCount), Width = 140 };
+        _liquidGlass = new CheckBox { IsChecked = settings.LiquidGlass, IsEnabled = GlassRuntime.IsSupported };
         _closeToTray = new CheckBox { IsChecked = settings.CloseToTray };
         _startWithWindows = new CheckBox { IsChecked = settings.StartWithWindows };
         _notifications = new CheckBox { IsChecked = settings.ShowTransferNotifications };
@@ -95,6 +106,11 @@ internal sealed class SettingsWindow : Window
             GroupRows(
                 Row("外观", _theme, "“跟随系统”会随 Windows 的浅色或深色模式切换"),
                 Row("文件列表布局", _viewMode)),
+            GroupRows(
+                ToggleRow("液态玻璃材质", _liquidGlass,
+                    GlassRuntime.IsSupported
+                        ? "实时折射窗口背后的桌面。开启期间窗口会被排除出屏幕捕获，截图和录屏里看不到它"
+                        : "需要 Windows 10 2004 或更高版本")),
             Section("启动与后台"),
             GroupRows(
                 ToggleRow("关闭主窗口时最小化到系统托盘", _closeToTray),
@@ -142,6 +158,41 @@ internal sealed class SettingsWindow : Window
             },
             Width = 160
         };
+        _islandEnabled = new CheckBox { IsChecked = settings.IslandNotificationsEnabled };
+        _islandPort = new TextBox
+        {
+            Text = settings.IslandApiPort.ToString(CultureInfo.InvariantCulture),
+            Width = 120,
+            Watermark = IslandDefaults.Port.ToString(CultureInfo.InvariantCulture)
+        };
+        _islandToken = new TextBox
+        {
+            Text = settings.IslandApiToken,
+            Watermark = "留空表示 WinIslands 未设置 Token",
+            PasswordChar = '●'
+        };
+        _islandDuration = new TextBox
+        {
+            Text = settings.IslandDurationSeconds.ToString(CultureInfo.InvariantCulture),
+            Width = 120,
+            Watermark = "8",
+            TextAlignment = TextAlignment.Right
+        };
+        _islandFolderButton = new CheckBox { IsChecked = settings.IslandOpenFolderButton };
+        _islandStatus = new TextBlock
+        {
+            Text = string.Empty,
+            FontSize = 11,
+            Foreground = UiTheme.Muted,
+            TextWrapping = TextWrapping.Wrap
+        };
+        var testIsland = new Button
+        {
+            Content = "发送测试卡片",
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        testIsland.Click += async (_, _) => await TestIslandAsync();
+
         _transferPanel = BuildPanel("传输", new Control[]
         {
             Section("下载位置", 0),
@@ -153,7 +204,19 @@ internal sealed class SettingsWindow : Window
                 Row("同时传输数量", _concurrency),
                 Row("失败自动重试次数", _retryCount),
                 Row("总带宽限制", _bandwidth)),
-            Note("限速同时应用于上传和下载。自动重试只处理网络错误和临时服务错误，不会重新处理用户取消。")
+            Note("限速同时应用于上传和下载。自动重试只处理网络错误和临时服务错误，不会重新处理用户取消。"),
+            Section("WinIslands 灵动岛"),
+            GroupRows(
+                ToggleRow("传输完成后在灵动岛弹出卡片", _islandEnabled),
+                Row("上岛 API 端口", _islandPort),
+                StackedRow("访问 Token", _islandToken),
+                Row("卡片显示时长（秒）", _islandDuration),
+                ToggleRow("下载完成卡片提供“打开文件夹”按钮", _islandFolderButton)),
+            ActionRow(testIsland, _islandStatus),
+            Note("需要 WinIslands 正在运行，并在它的“设置 → 上岛 API”里勾选启用、端口一致；设置了 Token 时请填写同一个 Token。"
+                 + "开启后，上传完成、下载完成和同步完成会用灵动岛卡片提醒；WinIslands 未运行时自动回退为应用内通知。"),
+            Note("卡片显示时长可直接输入 1–3600 秒（留空或越界会回到默认值 / 边界值）。"
+                 + "注意当前 WinIslands 会把通知停留时间限制在 2–30 秒：输入 1 秒按 2 秒显示，超过 30 秒按 30 秒显示。")
         });
 
         _cachePath = new TextBox
@@ -335,9 +398,29 @@ internal sealed class SettingsWindow : Window
         {
             ColumnDefinitions = new ColumnDefinitions("216,*"),
             RowDefinitions = new RowDefinitions("*"),
-            Background = Brushes.Transparent
+            Background = Brushes.Transparent,
+            Margin = new Thickness(8, 0, 8, 8)
         };
-        main.Children.Add(sidebar);
+
+        // 侧边栏也是一块浮在窗口玻璃上的玻璃片，和主窗口的侧栏同一种做法。
+        var sidebarPane = new Panel
+        {
+            Children =
+            {
+                new LiquidGlassLayer { Preset = GlassPreset.Pane, CornerRadius = 14 },
+                new Border
+                {
+                    Background = UiTheme.GlassPaneSoft,
+                    BorderBrush = UiTheme.GlassBorder,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(14),
+                    ClipToBounds = true,
+                    Child = sidebar
+                }
+            }
+        };
+        main.Children.Add(sidebarPane);
+        content.Margin = new Thickness(8, 12, 4, 12);
         Grid.SetColumn(content, 1);
         main.Children.Add(content);
         var closeButton = new Button
@@ -399,7 +482,8 @@ internal sealed class SettingsWindow : Window
 
         Content = new Border
         {
-            Background = UiTheme.Backdrop,
+            // 底色让给玻璃层：这一层必须透明，否则会把背后的材质整块盖住。
+            Background = Brushes.Transparent,
             BorderBrush = UiTheme.GlassBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
@@ -431,14 +515,16 @@ internal sealed class SettingsWindow : Window
 
         var card = new Border
         {
-            Background = UiTheme.Glass,
+            // 液态玻璃之上压一层薄纸膜：边沿折射还在，文字对比度也够。
+            Background = UiTheme.GlassPane,
             BorderBrush = UiTheme.GlassBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(16),
             Padding = new Thickness(26, 24),
             Child = new ScrollViewer { Content = panel }
         };
-        return new Grid { Children = { card } };
+        var pane = new LiquidGlassLayer { Preset = GlassPreset.Pane, CornerRadius = 16 };
+        return new Grid { Children = { new Panel { Children = { pane, card } } } };
     }
 
     // A group of rows on the lighter inset fill, the way macOS groups settings.
@@ -638,6 +724,7 @@ internal sealed class SettingsWindow : Window
         _bandwidth.SelectionChanged += (_, _) => _ = ApplyChangesAsync();
 
         _preloadEnabled.IsCheckedChanged += (_, _) => _ = ApplyChangesAsync();
+        _liquidGlass.IsCheckedChanged += (_, _) => _ = ApplyChangesAsync();
         _closeToTray.IsCheckedChanged += (_, _) => _ = ApplyChangesAsync();
         _startWithWindows.IsCheckedChanged += (_, _) => _ = ApplyChangesAsync();
         _notifications.IsCheckedChanged += (_, _) => _ = ApplyChangesAsync();
@@ -648,6 +735,12 @@ internal sealed class SettingsWindow : Window
         _offlinePath.TextChanged += (_, _) => _ = ApplyChangesAsync();
         _proxyUrl.LostFocus += (_, _) => _ = ApplyChangesAsync();
         _updateUrl.LostFocus += (_, _) => _ = ApplyChangesAsync();
+
+        _islandEnabled.IsCheckedChanged += (_, _) => _ = ApplyChangesAsync();
+        _islandFolderButton.IsCheckedChanged += (_, _) => _ = ApplyChangesAsync();
+        _islandDuration.LostFocus += (_, _) => _ = ApplyChangesAsync();
+        _islandPort.LostFocus += (_, _) => _ = ApplyChangesAsync();
+        _islandToken.LostFocus += (_, _) => _ = ApplyChangesAsync();
     }
 
     private async Task ApplyChangesAsync()
@@ -672,6 +765,8 @@ internal sealed class SettingsWindow : Window
                 _ => "System"
             };
             _settings.ViewMode = _viewMode.SelectedIndex == 1 ? "grid" : "list";
+            _settings.LiquidGlass = _liquidGlass.IsChecked == true;
+            GlassRuntime.Enabled = _settings.LiquidGlass;
             _settings.DirectoryPreloadEnabled = _preloadEnabled.IsChecked == true;
             _settings.PreloadFolderCount = NormalizePreload(_preloadCount.SelectedItem);
             _settings.DefaultDownloadDirectory = _downloadPath.Text?.Trim() ?? string.Empty;
@@ -698,6 +793,27 @@ internal sealed class SettingsWindow : Window
             _settings.StartWithWindows = _startWithWindows.IsChecked == true;
             _settings.ExplorerContextMenu = _explorerMenu.IsChecked == true;
             _settings.ShowTransferNotifications = _notifications.IsChecked == true;
+            _settings.IslandNotificationsEnabled = _islandEnabled.IsChecked == true;
+            var islandPort = ParseIslandPort(_islandPort.Text);
+            _settings.IslandApiPort = islandPort;
+            var portText = islandPort.ToString(CultureInfo.InvariantCulture);
+            if (!string.Equals(_islandPort.Text?.Trim(), portText, StringComparison.Ordinal))
+            {
+                // Show what is actually used when the typed port was invalid.
+                _islandPort.Text = portText;
+            }
+
+            _settings.IslandApiToken = _islandToken.Text?.Trim() ?? string.Empty;
+            var islandDuration = ParseIslandDuration(_islandDuration.Text);
+            _settings.IslandDurationSeconds = islandDuration;
+            var durationText = islandDuration.ToString(CultureInfo.InvariantCulture);
+            if (!string.Equals(_islandDuration.Text?.Trim(), durationText, StringComparison.Ordinal))
+            {
+                // Show what is actually used when the typed number was invalid or out of range.
+                _islandDuration.Text = durationText;
+            }
+
+            _settings.IslandOpenFolderButton = _islandFolderButton.IsChecked == true;
             _settings.PreviewCacheDirectory = cachePath;
             _settings.OfflineDirectory = _offlinePath.Text?.Trim() ?? string.Empty;
             _settings.ProxyUrl = _proxyUrl.Text?.Trim() ?? string.Empty;
@@ -746,6 +862,59 @@ internal sealed class SettingsWindow : Window
         {
             target.Text = path;
         }
+    }
+
+    /// <summary>
+    /// Sends one test card so the connection can be checked without transferring a file.
+    /// Pending edits are applied first, otherwise a just-typed port or token would be ignored.
+    /// </summary>
+    private async Task TestIslandAsync()
+    {
+        await ApplyChangesAsync();
+        _islandStatus.Text = "正在发送测试卡片…";
+        try
+        {
+            using var client = new IslandPushClient(() => _settings);
+            var result = await client.PushAsync(
+                IslandCardBuilder.BuildTestCard(_settings.IslandDurationSeconds));
+            _islandStatus.Text = result.Status switch
+            {
+                IslandPushStatus.Delivered => "测试卡片已发送。没有看到灵动岛时，请确认 WinIslands 正在运行。",
+                IslandPushStatus.Disabled => "请先打开“传输完成后在灵动岛弹出卡片”。",
+                IslandPushStatus.Unreachable =>
+                    $"未连接到 WinIslands（{result.Error}）。请确认它正在运行，并在设置 → 上岛 API 中启用、端口一致。",
+                _ => $"WinIslands 拒绝了请求（{result.Error}）。请检查 Token 与端口。"
+            };
+        }
+        catch (Exception ex)
+        {
+            _islandStatus.Text = "发送失败：" + ex.Message;
+        }
+    }
+
+    private static int ParseIslandPort(string? text)
+    {
+        return int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port)
+               && port is >= 1 and <= 65535
+            ? port
+            : IslandDefaults.Port;
+    }
+
+    /// <summary>
+    /// The card duration is free input; anything outside 1–3600 seconds is clamped, and empty or
+    /// non-numeric input falls back to the default.
+    /// </summary>
+    private static int ParseIslandDuration(string? text)
+    {
+        if (int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return Math.Clamp(
+                seconds,
+                IslandDefaults.MinDurationSeconds,
+                IslandDefaults.MaxDurationSeconds);
+        }
+
+        return IslandDefaults.DurationSeconds;
     }
 
     private async Task CheckUpdatesAsync()

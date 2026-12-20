@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using BetterOneDrive.UI.Services;
 
 namespace BetterOneDrive.UI.Views.Dialogs;
 
@@ -8,6 +9,7 @@ public partial class ConfirmDialog : Window
     public ConfirmDialog()
     {
         InitializeComponent();
+        GlassWindows.Enable(this);
     }
 
     public ConfirmDialog(string title, string message, string confirmText, bool destructive)

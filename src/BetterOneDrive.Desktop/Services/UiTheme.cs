@@ -18,6 +18,16 @@ internal static class UiTheme
     public static IBrush Glass => Brush(IsDark ? "#F2181A20" : "#F2FFFFFF");
     public static IBrush GlassInset => Brush(IsDark ? "#1AFFFFFF" : "#66FFFFFF");
     public static IBrush GlassBorder => Brush(IsDark ? "#33FFFFFF" : "#99FFFFFF");
+
+    /// <summary>
+    /// 浮在液态玻璃上的纸膜：比 Glass 薄得多，让边沿折射和桌面色彩透得上来。
+    /// 与 AppStyles 里 GlassContentBrush 的取值一致。
+    /// </summary>
+    public static IBrush GlassPane => Brush(IsDark ? "#8C1A1B21" : "#8CFFFFFF");
+
+    /// <summary>侧边栏那种更薄的膜（对应 AppStyles 的 GlassSidebarBrush）。</summary>
+    public static IBrush GlassPaneSoft => Brush(IsDark ? "#591D1E24" : "#3DFFFFFF");
+
     public static IBrush Surface => Brush(IsDark ? "#1E1E20" : "#FFFFFF");
     public static IBrush SurfaceAlt => Brush(IsDark ? "#2A2A2C" : "#F2F2F7");
     public static IBrush SurfaceHover => Brush(IsDark ? "#303033" : "#E9E9EE");

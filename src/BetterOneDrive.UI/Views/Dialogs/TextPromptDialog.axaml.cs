@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using BetterOneDrive.UI.Services;
 
 namespace BetterOneDrive.UI.Views.Dialogs;
 
@@ -9,6 +10,7 @@ public partial class TextPromptDialog : Window
     public TextPromptDialog()
     {
         InitializeComponent();
+        GlassWindows.Enable(this);
     }
 
     public TextPromptDialog(string title, string message, string initialValue, string placeholder)

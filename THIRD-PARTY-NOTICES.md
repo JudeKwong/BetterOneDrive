@@ -21,6 +21,19 @@ BetterOneDrive 使用了以下第三方组件。本文件随发布包分发；�
 | HarfBuzz | 随 HarfBuzzSharp | MIT（Old MIT） | HarfBuzzSharp 原生库 | `HarfBuzz-MIT.txt` |
 | .NET Runtime | 8.0.x | MIT | 自包含运行时 | `dotnet-runtime-LICENSE.txt` |
 
+## 1.1 液态玻璃材质（源码级移植，随应用分发）
+
+主界面与所有窗口的液态玻璃材质来自下列 MIT 项目，逐像素算法按其规范移植为 C#（`src/BetterOneDrive.Core/Glass/`），
+呈现层从 WPF 改写为 Avalonia（`src/BetterOneDrive.UI/Glass/`）。
+
+| 组件 | 许可证 | 用途 | 许可证文件 |
+| --- | --- | --- | --- |
+| LiquidGlass（JudeKwong，WinIslands 材质） | MIT | SPEC.md 的逐像素规范、CornerProfile、mip 链、合成器、GDI 抓屏与 `WDA_EXCLUDEFROMCAPTURE` 集成 | `LiquidGlass-MIT.txt` |
+| Atrium Desktop（wynter-yaxley） | MIT | 材质数学原始出处（`glass.hlsl`、`GlassPreview.cs`、`corner_profile.h`） | `Atrium-Desktop-MIT.txt` |
+
+> 材质参数（Liquid / Frosted 预设）沿用上游规范；BetterOneDrive 另加了整窗与浮层两套预设值。
+> 应用把窗口排除出屏幕捕获，才能让玻璃看到窗口背后的桌面；关闭该材质后窗口重新出现在截图与录屏中。
+
 > BetterOneDrive 使用 Microsoft.Web.WebView2 承载 **Microsoft 官方 OneDrive 登录页**，并用于后台刷新网页会话及 PDF/音频/视频预览；主文件界面和文本/图片预览是原生 Avalonia 控件。
 > 目标机器需要 Microsoft Edge WebView2 Runtime；该 Runtime 由 Microsoft 单独分发，不包含在本项目的 WebView2 托管程序集许可证文本中。
 > Microsoft Edge / WebView2 Runtime 的使用仍受 Microsoft 相关条款约束。
@@ -48,15 +61,18 @@ BetterOneDrive 使用了以下第三方组件。本文件随发布包分发；�
 THIRD-PARTY-NOTICES.md
 licenses/
 ├─ Avalonia-LICENSE.txt
+├─ Atrium-Desktop-MIT.txt
 ├─ CommunityToolkit.Mvvm-LICENSE.md
 ├─ dotnet-runtime-LICENSE.txt
 ├─ HarfBuzz-MIT.txt
 ├─ HarfBuzzSharp-LICENSE.txt
 ├─ Iconoir-MIT.txt
 ├─ Inter-OFL-1.1.txt
+├─ LiquidGlass-MIT.txt
 ├─ Microsoft.Web.WebView2-LICENSE.txt
 ├─ Microsoft.Web.WebView2-NOTICE.txt
 ├─ ProtectedData-LICENSE.txt
+├─ ScreenBench-LICENSE.txt
 ├─ Skia-BSD-3-Clause.txt
 └─ SkiaSharp-LICENSE.txt
 ```
@@ -64,7 +80,9 @@ licenses/
 如对许可证有疑问，请以各上游项目发布的许可证原文为准。
 
 - Avalonia: <https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md>
+- Atrium Desktop: <https://github.com/wynter-yaxley/atrium-desktop>
 - CommunityToolkit.Mvvm: <https://github.com/CommunityToolkit/dotnet/blob/main/License.md>
+- LiquidGlass: <https://github.com/JudeKwong/LiquidGlass>
 - Microsoft.Web.WebView2: <https://www.nuget.org/packages/Microsoft.Web.WebView2>
 - SkiaSharp: <https://github.com/mono/SkiaSharp/blob/main/LICENSE.md>
 - HarfBuzzSharp: <https://github.com/mono/SkiaSharp/blob/main/LICENSE.md>

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using BetterOneDrive.UI.Services;
 
 namespace BetterOneDrive.Desktop.Services;
 
@@ -10,6 +11,7 @@ internal sealed class UserDetailsWindow : Window
 {
     public UserDetailsWindow(string accountName, string quotaText, string appVersion)
     {
+        GlassWindows.Enable(this);
         Title = "BetterOneDrive — 用户详情";
         Width = 540;
         Height = 580;

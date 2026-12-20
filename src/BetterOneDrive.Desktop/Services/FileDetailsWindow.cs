@@ -18,6 +18,7 @@ internal sealed class FileDetailsWindow : Window
 {
     public FileDetailsWindow(FileDetailsInfo details)
     {
+        GlassWindows.Enable(this, 8);
         Title = "文件详情 — " + details.Name;
         Width = 760;
         Height = 620;

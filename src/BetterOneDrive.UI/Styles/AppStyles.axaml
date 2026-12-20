@@ -61,26 +61,22 @@
           <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#FFFFFF" />
           <!-- Liquid Glass: the window paints an ambient backdrop, and every chrome surface
-             is a translucent sheet with a lit top rim. The content sheet is nearly opaque so
-             file names never lose contrast to the backdrop. -->
+             is a translucent sheet with a lit top rim. When the liquid-glass material is on,
+             these sheets float on the real glass; when it is off, they read as frost over the
+             ambient gradient. Either way the content sheet keeps file names legible. -->
           <LinearGradientBrush x:Key="AppBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
             <GradientStop Color="#F3F5FA" Offset="0" />
             <GradientStop Color="#F8F4F9" Offset="0.52" />
             <GradientStop Color="#EDF5F5" Offset="1" />
-          </LinearGradientBrush>
-          <LinearGradientBrush x:Key="GlassGlowBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-            <GradientStop Color="#334F7CFF" Offset="0" />
-            <GradientStop Color="#00FFFFFF" Offset="0.55" />
-            <GradientStop Color="#26FF7AB6" Offset="1" />
           </LinearGradientBrush>
           <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
             <GradientStop Color="#B3FFFFFF" Offset="0" />
             <GradientStop Color="#3DFFFFFF" Offset="0.38" />
             <GradientStop Color="#14FFFFFF" Offset="1" />
           </LinearGradientBrush>
-          <SolidColorBrush x:Key="GlassSidebarBrush" Color="#B8FFFFFF" />
-          <SolidColorBrush x:Key="GlassContentBrush" Color="#F2FFFFFF" />
-          <SolidColorBrush x:Key="GlassToolbarBrush" Color="#A6FFFFFF" />
+          <SolidColorBrush x:Key="GlassSidebarBrush" Color="#3DFFFFFF" />
+          <SolidColorBrush x:Key="GlassContentBrush" Color="#8CFFFFFF" />
+          <SolidColorBrush x:Key="GlassToolbarBrush" Color="#5CFFFFFF" />
           <SolidColorBrush x:Key="GlassFieldBrush" Color="#99FFFFFF" />
           <SolidColorBrush x:Key="GlassHoverBrush" Color="#14000000" />
           <SolidColorBrush x:Key="GlassPressedBrush" Color="#1F000000" />
@@ -157,19 +153,14 @@
             <GradientStop Color="#151827" Offset="0.52" />
             <GradientStop Color="#0C1117" Offset="1" />
           </LinearGradientBrush>
-          <LinearGradientBrush x:Key="GlassGlowBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-            <GradientStop Color="#3D3B82F6" Offset="0" />
-            <GradientStop Color="#00000000" Offset="0.55" />
-            <GradientStop Color="#268B5CF6" Offset="1" />
-          </LinearGradientBrush>
           <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
             <GradientStop Color="#4DFFFFFF" Offset="0" />
             <GradientStop Color="#1FFFFFFF" Offset="0.38" />
             <GradientStop Color="#0DFFFFFF" Offset="1" />
           </LinearGradientBrush>
-          <SolidColorBrush x:Key="GlassSidebarBrush" Color="#B314161C" />
-          <SolidColorBrush x:Key="GlassContentBrush" Color="#F2181A20" />
-          <SolidColorBrush x:Key="GlassToolbarBrush" Color="#A614161C" />
+          <SolidColorBrush x:Key="GlassSidebarBrush" Color="#591D1E24" />
+          <SolidColorBrush x:Key="GlassContentBrush" Color="#8C1A1B21" />
+          <SolidColorBrush x:Key="GlassToolbarBrush" Color="#4D17181D" />
           <SolidColorBrush x:Key="GlassFieldBrush" Color="#66FFFFFF" />
           <SolidColorBrush x:Key="GlassHoverBrush" Color="#1AFFFFFF" />
           <SolidColorBrush x:Key="GlassPressedBrush" Color="#26FFFFFF" />
@@ -673,6 +664,25 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="FontSize" Value="13" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+  <!-- 搜索框外面那圈胶囊才是它的外观：输入框本身在任何状态下都不画底色和边框。
+       Fluent 主题会在 :pointerover / :focus 时给模板边框直接填 TextControlBackground*，
+       深色主题下那是一块近黑色，套在浅色胶囊里就成了一块黑框。 -->
+  <Style Selector="TextBox.searchInput:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.searchInput:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.searchInput:focus-within /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style Selector="ComboBox">

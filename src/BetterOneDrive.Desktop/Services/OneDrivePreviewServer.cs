@@ -82,6 +82,27 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
 
     public string MediaUrl(string key) => $"{BaseUrl}/media/{key}";
 
+    /// <summary>
+    /// 预取：先把第一个对齐分块抓到磁盘，之后查看器的 Range 请求就是这个文件的本地读取。
+    /// 与正常播放共用同一份会话缓存与串行闸门，重复调用不会重复下载。
+    /// </summary>
+    public async Task PrefetchAsync(FilePreviewRequest request, PreviewMediaKind kind, CancellationToken cancellationToken)
+    {
+        var key = Register(request, kind);
+        if (!_sessions.TryGetValue(key, out var session) || session.Size <= 0)
+        {
+            return;
+        }
+
+        var chunkEnd = Math.Min(session.Size - 1, ChunkSize - 1);
+        if (chunkEnd < 0)
+        {
+            return;
+        }
+
+        await GetChunkAsync(session, 0, chunkEnd, cancellationToken).ConfigureAwait(false);
+    }
+
     public async ValueTask DisposeAsync()
     {
         _cts.Cancel();
@@ -245,7 +266,9 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
         headerBuilder.Append("Content-Type: ").Append(session.ContentType).Append("\r\n");
         headerBuilder.Append("Content-Length: ").Append(contentLength).Append("\r\n");
         headerBuilder.Append("Accept-Ranges: bytes\r\n");
-        headerBuilder.Append("Cache-Control: no-store\r\n");
+        // 键是每次注册生成的 GUID，内容不会变，所以允许 WebView2 缓存：同一张图来回切换时
+        // 不必再走一遍本地服务器，更不必再下载。
+        headerBuilder.Append("Cache-Control: private, max-age=600\r\n");
         headerBuilder.Append("Connection: close\r\n");
         if (hasRange)
         {
@@ -580,6 +603,8 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                 body[data-kind="image"] #seek, body[data-kind="image"] #time, body[data-kind="image"] #play { display:none; }
                 #status { position:absolute; left:16px; bottom:86px; padding:7px 11px; border-radius:11px; background:rgba(28,28,30,.72); border:1px solid var(--line); color:var(--muted); font-size:11px; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
                 #stage:active { cursor:grabbing; }
+                #content { transition:opacity .18s ease; }
+                #status:empty { display:none; }
                 .side-nav { position:fixed; top:50%; transform:translateY(-50%); width:68px; height:68px; padding:0; display:flex; align-items:center; justify-content:center; opacity:0; border:0; border-radius:50%; background:transparent; color:#FFF; cursor:pointer; z-index:12; transition:opacity .16s ease, transform .16s ease; }
                 .side-nav svg { width:34px; height:34px; fill:none; stroke:currentColor; stroke-width:32; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 1px 6px rgba(0,0,0,.8)); }
                 .side-nav.visible, .side-nav:hover { opacity:.92; transform:translateY(-50%) scale(1.06); }
@@ -604,6 +629,7 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                 const stage = document.getElementById("stage");
                 const status = document.getElementById("status");
                 let scale = 1, tx = 0, ty = 0, dragging = false, lastX = 0, lastY = 0, moved = 0;
+                const webview = window.chrome?.webview;
                 function apply() {
                   if (!content) return;
                   content.style.setProperty("--scale", scale);
@@ -623,12 +649,15 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                   scale = next;
                   apply();
                 }
-                const hasPrevious = __HAS_PREV__;
-                const hasNext = __HAS_NEXT__;
+                let hasPrevious = __HAS_PREV__;
+                let hasNext = __HAS_NEXT__;
                 const navPrev = document.getElementById("navPrev");
                 const navNext = document.getElementById("navNext");
-                if (navPrev && !hasPrevious) navPrev.style.display = "none";
-                if (navNext && !hasNext) navNext.style.display = "none";
+                function applyNavState() {
+                  if (navPrev) navPrev.style.display = hasPrevious ? "" : "none";
+                  if (navNext) navNext.style.display = hasNext ? "" : "none";
+                }
+                applyNavState();
                 function postNavigation(direction) {
                   try { window.chrome?.webview?.postMessage(direction); } catch {}
                 }
@@ -652,6 +681,45 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                   content.addEventListener("error", () => { if (status) status.textContent = "无法加载预览"; });
                   content.addEventListener("loadedmetadata", () => { if (status && kind === "video") status.textContent = "拖动画面可平移，滚轮可缩放"; });
                 }
+                // 页内切换：主程序把下一张的地址发过来，只换 src 不重建页面，
+                // 新图在屏幕外解码完成后再交叉淡入，避免整页白/黑一下。
+                function warm(src) {
+                  if (!src) return;
+                  const image = new Image();
+                  image.decoding = "async";
+                  image.src = src;
+                }
+                function navigateTo(message) {
+                  if (!content || !message || !message.src) return;
+                  if (status) status.textContent = "正在加载…";
+                  const swap = () => {
+                    content.style.opacity = "0";
+                    window.setTimeout(() => {
+                      reset();
+                      content.onload = () => {
+                        content.style.opacity = "1";
+                        if (status) status.textContent = "";
+                      };
+                      content.src = message.src;
+                    }, 90);
+                  };
+                  const preload = new Image();
+                  preload.decoding = "async";
+                  preload.onload = swap;
+                  preload.onerror = () => { content.src = message.src; if (status) status.textContent = "无法加载预览"; };
+                  preload.src = message.src;
+                  if (message.title) document.title = message.title;
+                  if (typeof message.prev === "boolean") hasPrevious = message.prev;
+                  if (typeof message.next === "boolean") hasNext = message.next;
+                  applyNavState();
+                  (message.prefetch || []).forEach(warm);
+                }
+                webview?.addEventListener?.("message", (event) => {
+                  const message = event.data;
+                  if (message && message.type === "navigate") navigateTo(message);
+                });
+                // 告诉宿主页面已就绪，可以走页内切换（否则退回整页导航）。
+                try { webview?.postMessage("bod-ready"); } catch {}
                 if (stage && kind !== "audio") {
                   stage.addEventListener("wheel", (event) => {
                     event.preventDefault();

@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
 using BetterOneDrive.Core.Auth;
+using BetterOneDrive.Core.Island;
 using BetterOneDrive.Core.Models;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Utilities;
@@ -44,6 +45,7 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly FolderDownloadService _folderDownloader;
     private readonly StorageUsageService _storageUsage;
     private readonly FolderSyncService _folderSync;
+    private readonly IslandTransferNotifier _island;
 
     private readonly List<DriveItemViewModel> _allItems = [];
     private AppSettings _settings = new();
@@ -77,6 +79,8 @@ public sealed class MainWindowViewModel : ObservableObject
     private readonly ConcurrentQueue<string> _folderCacheOrder = new();
     private readonly object _prefetchSync = new();
     private CancellationTokenSource? _prefetchCts;
+    private readonly object _previewPrefetchSync = new();
+    private CancellationTokenSource? _previewPrefetchCts;
     private int _folderCacheEpoch;
     private const int MaxFolderCacheEntries = 256;
     private readonly List<(string Id, string Name)> _clipboardItems = [];
@@ -109,6 +113,8 @@ public sealed class MainWindowViewModel : ObservableObject
         _folderDownloader = new FolderDownloadService(client);
         _storageUsage = new StorageUsageService(client);
         _folderSync = new FolderSyncService(client);
+        _island = new IslandTransferNotifier(() => _settings);
+        _island.DeliveryFailed = OnIslandDeliveryFailed;
 
         Login = new LoginViewModel(auth);
         Login.SignedIn += OnLoginSignedIn;
@@ -707,6 +713,7 @@ public async Task InitializeAsync()
         _disposed = true;
         _syncTimer?.Dispose();
         _syncTimer = null;
+        _island.Dispose();
         if (_preview is IDisposable disposablePreview)
         {
             disposablePreview.Dispose();
@@ -865,7 +872,7 @@ public async Task InitializeAsync()
                 transfer.IsFailed = false;
                 transfer.Status = "上传完成";
                 StatusText = $"已上传 {entry.Name}";
-                NotifyTransferCompleted(transfer);
+                NotifyTransferCompleted(transfer, LocalSizeOf(entry.LocalPath));
                 return;
             }
             catch (Exception ex) when (attempt < attempts - 1 && ex is not OperationCanceledException)
@@ -1739,7 +1746,13 @@ public async Task InitializeAsync()
                     ? "文件夹为空"
                     : $"下载完成 · {result.FileCount} 个文件";
                 StatusText = $"已下载文件夹 {item.Name}";
-                NotifyTransferCompleted(transfer);
+                NotifyTransferCompleted(
+                    transfer,
+                    result.TotalBytes,
+                    result.FileCount == 0
+                        ? "文件夹为空"
+                        : $"{result.FileCount} 个文件 · {FileSizeFormatter.Format(result.TotalBytes)}",
+                    result.FileCount);
                 return;
             }
             catch (Exception ex) when (attempt < attempts - 1 && ex is not OperationCanceledException)
@@ -1818,7 +1831,7 @@ public async Task InitializeAsync()
                 transfer.IsFailed = false;
                 transfer.Status = "下载完成";
                 StatusText = $"已下载 {item.Name}";
-                NotifyTransferCompleted(transfer);
+                NotifyTransferCompleted(transfer, item.Effective.Size);
                 return;
             }
             catch (Exception ex) when (attempt < attempts - 1 && ex is not OperationCanceledException)
@@ -2491,7 +2504,7 @@ public async Task InitializeAsync()
                 transfer.Progress = 100;
                 transfer.IsFailed = false;
                 transfer.Status = "离线副本已更新";
-                NotifyTransferCompleted(transfer);
+                NotifyTransferCompleted(transfer, LocalSizeOf(localPath));
                 return;
             }
             catch (Exception ex) when (attempt < attempts - 1)
@@ -2736,6 +2749,9 @@ public async Task InitializeAsync()
         }
 
         IsSyncRunning = true;
+        var uploaded = 0;
+        var downloaded = 0;
+        var skipped = 0;
         try
         {
             foreach (var folder in folders)
@@ -2751,6 +2767,9 @@ public async Task InitializeAsync()
                     OnPropertyChanged(nameof(SyncStatus));
                 });
                 var result = await _folderSync.SyncAsync(folder.Model, progress);
+                uploaded += result.Uploaded;
+                downloaded += result.Downloaded;
+                skipped += result.Skipped;
                 folder.Model.LastSync = result.CompletedAt;
                 folder.Model.LastStatus = $"完成 · 上传 {result.Uploaded}，下载 {result.Downloaded}，跳过 {result.Skipped}，冲突 {result.Conflicts}";
                 folder.Update(folder.Model);
@@ -2758,7 +2777,11 @@ public async Task InitializeAsync()
             }
 
             SyncStatus = $"同步完成 · {DateTime.Now:HH:mm}";
-            if (_settings.ShowTransferNotifications)
+            if (!_island.TryReport(new IslandNotice(
+                    IslandNoticeKind.Sync,
+                    SyncSubject(folders),
+                    $"上传 {uploaded} · 下载 {downloaded} · 跳过 {skipped}"))
+                && _settings.ShowTransferNotifications)
             {
                 _dialogs.Notify("BetterOneDrive 同步完成", SyncStatus);
             }
@@ -3366,9 +3389,69 @@ public async Task InitializeAsync()
         {
             _selectedItem = primary;
             OnPropertyChanged(nameof(SelectedItem));
+            QueuePreviewPrefetch(primary);
         }
 
         NotifySelectionChanged();
+    }
+
+    /// <summary>
+    /// 选中一张图片就先把它（以及前后各一张）的第一个分块抓到本地缓存。
+    /// 双击/回车打开预览时，查看器的 Range 请求直接命中磁盘；连续用方向键换选项时，
+    /// 上一次预取会被取消，不会堆积请求。
+    /// </summary>
+    private void QueuePreviewPrefetch(DriveItemViewModel? item)
+    {
+        if (item is null || item.IsFolder || !_preview.IsAvailable)
+        {
+            return;
+        }
+
+        var files = _allItems.Where(candidate => candidate.IsFile).ToList();
+        var index = files.FindIndex(candidate => candidate.Id == item.Id);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var targets = new List<FilePreviewRequest>(3);
+        void Add(DriveItemViewModel candidate) => targets.Add(new FilePreviewRequest(
+            candidate.Id,
+            candidate.Name,
+            candidate.Effective.Size,
+            candidate.Effective.MimeType,
+            candidate.WebUrl));
+
+        Add(files[index]);
+        if (index + 1 < files.Count) Add(files[index + 1]);
+        if (index > 0) Add(files[index - 1]);
+
+        CancellationTokenSource cts;
+        lock (_previewPrefetchSync)
+        {
+            _previewPrefetchCts?.Cancel();
+            _previewPrefetchCts?.Dispose();
+            cts = new CancellationTokenSource();
+            _previewPrefetchCts = cts;
+        }
+
+        var token = cts.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // 方向键连续换选中时，稍等一下只预取最后停下的那一项。
+                await Task.Delay(160, token).ConfigureAwait(false);
+                await _preview.PrefetchAsync(targets, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                AppLog.Info("Preview prefetch skipped: " + ex.GetType().Name);
+            }
+        }, CancellationToken.None);
     }
 
     public IReadOnlyList<DriveItemViewModel> GetSelectedTargets()
@@ -3533,8 +3616,38 @@ public async Task InitializeAsync()
         NotifyTransferState();
     }
 
-    private void NotifyTransferCompleted(TransferItemViewModel transfer)
+    /// <summary>
+    /// Reports one finished transfer. The WinIslands card (when enabled) replaces the in-app toast;
+    /// if no island is listening, <see cref="OnIslandDeliveryFailed"/> shows the toast instead.
+    /// </summary>
+    private void NotifyTransferCompleted(
+        TransferItemViewModel transfer,
+        long bytes = 0,
+        string? detail = null,
+        int fileCount = 1)
     {
+        var isUpload = transfer.IsUpload;
+        // For a folder download Destination is the new folder itself; for a file it is the file.
+        var downloadParent = isUpload ? null : LocalFolderOf(transfer.Destination);
+        var openFolder = isUpload
+            ? null
+            : transfer.IsFolder ? transfer.Destination : downloadParent;
+        var notice = new IslandNotice(
+            isUpload ? IslandNoticeKind.Upload : IslandNoticeKind.Download,
+            transfer.FileName,
+            string.IsNullOrWhiteSpace(detail)
+                ? bytes > 0 ? FileSizeFormatter.Format(bytes) : null
+                : detail,
+            isUpload ? OneDriveWebPaths.Parent(transfer.Destination) : downloadParent,
+            openFolder,
+            transfer.IsFolder,
+            fileCount);
+
+        if (_island.TryReport(notice))
+        {
+            return;
+        }
+
         if (_settings.ShowTransferNotifications)
         {
             _dialogs.Notify(
@@ -3542,6 +3655,69 @@ public async Task InitializeAsync()
                 $"{transfer.DirectionText}完成：{transfer.FileName}");
         }
     }
+
+    /// <summary>
+    /// WinIslands is not running (or rejected the card): fall back to the normal toast so a finished
+    /// transfer is never silent. Called from a background thread, hence the dispatcher hop.
+    /// </summary>
+    private void OnIslandDeliveryFailed(string summary, string reason)
+    {
+        AppLog.Info("WinIslands card unavailable (" + reason + "); using the in-app notification.");
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed || !_settings.ShowTransferNotifications)
+            {
+                return;
+            }
+
+            _dialogs.Notify("BetterOneDrive 传输完成", summary);
+        });
+    }
+
+    private static string? LocalFolderOf(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            var folder = Path.GetDirectoryName(path);
+            return string.IsNullOrWhiteSpace(folder) ? null : folder;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static long LocalSizeOf(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? info.Length : 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       or ArgumentException or NotSupportedException)
+        {
+            return 0;
+        }
+    }
+
+    private static string SyncSubject(IReadOnlyList<SyncFolderItemViewModel> folders)
+    {
+        if (folders.Count != 1)
+        {
+            return $"{folders.Count} 个同步文件夹";
+        }
+
+        var local = folders[0].LocalPath.TrimEnd('\\', '/');
+        var name = Path.GetFileName(local);
+        return string.IsNullOrWhiteSpace(name) ? local : name;
+    }
+
     private void SetTransferTab(bool download)
     {
         _isDownloadTab = download;

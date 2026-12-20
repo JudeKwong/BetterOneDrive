@@ -25,6 +25,7 @@ internal sealed class ArchivePreviewWindow : Window, INavigationPreviewWindow
         bool hasPrevious,
         bool hasNext)
     {
+        GlassWindows.Enable(this);
         _archivePath = archivePath;
         Title = "BetterOneDrive — 压缩包预览";
         Width = 900;

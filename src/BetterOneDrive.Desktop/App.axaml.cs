@@ -11,6 +11,7 @@ using BetterOneDrive.Core.Auth;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Web;
 using BetterOneDrive.Desktop.Services;
+using BetterOneDrive.UI.Glass;
 using BetterOneDrive.UI.Services;
 using BetterOneDrive.UI.ViewModels;
 using BetterOneDrive.UI.Views;
@@ -43,6 +44,9 @@ public partial class App : Application
             var settingsStore = new SettingsStore(paths);
             var initialSettings = settingsStore.Load();
             var webViewProfile = Path.Combine(paths.DataDirectory, "WebView2");
+
+            // 液态玻璃是全局材质开关：设置里关掉时窗口回到自己的不透明外观。
+            GlassRuntime.Enabled = initialSettings.LiquidGlass;
 
             IWebAuthProvider authProvider = OperatingSystem.IsWindows()
                 ? new NativeWebView2AuthProvider(webViewProfile)
@@ -102,6 +106,13 @@ public partial class App : Application
 
             AppLog.Info("BetterOneDrive started. Data directory: " + paths.DataDirectory);
             AppLog.Info("Authentication mode: browser cookies (WebView2) with native OneDrive file management.");
+
+#if DEBUG
+            GlassDiagnostics.Attach(this, window);
+            GlassDiagnostics.OpenSettingsForDiagnostics(
+                window,
+                () => new SettingsWindow(previewCache, initialSettings, viewModel.AppVersion, () => Task.CompletedTask));
+#endif
         }
 
         base.OnFrameworkInitializationCompleted();

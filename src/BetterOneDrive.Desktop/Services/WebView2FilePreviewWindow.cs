@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.Versioning;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -23,6 +25,8 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
     private readonly Action<PreviewNavigationDirection>? _onNavigate;
     private TextBlock? _titleText;
     private TextBlock? _subtitleText;
+    private PreviewMediaKind _kind;
+    private bool _pageReady;
 
     public WebView2FilePreviewWindow(
         PreviewMediaKind kind,
@@ -36,6 +40,7 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
     {
         _previewUrl = previewUrl;
         _onNavigate = onNavigate;
+        _kind = kind;
         Title = "BetterOneDrive — 文件预览";
         Width = 980;
         Height = 760;
@@ -91,7 +96,8 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
             Child = headerGrid
         };
 
-        _host = new WebView2Host(userDataFolder);
+        // 预览窗口共用一个 WebView2 环境与持久化 profile：浏览器进程只起一次，HTTP 缓存也能留下来。
+        _host = new WebView2Host(userDataFolder, shareEnvironment: true);
         _host.WebViewUnavailable += (_, _) =>
             SetStatus("无法启动 WebView2 预览。请安装 Microsoft Edge WebView2 Runtime。");
         _host.NavigationCompleted += (_, _) =>
@@ -182,7 +188,8 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         var message = e.TryGetWebMessageAsString();
-        if (message == "bod-prev") NavigateOrClose(PreviewNavigationDirection.Previous);
+        if (message == "bod-ready") _pageReady = true;
+        else if (message == "bod-prev") NavigateOrClose(PreviewNavigationDirection.Previous);
         else if (message == "bod-next") NavigateOrClose(PreviewNavigationDirection.Next);
     }
 
@@ -192,11 +199,49 @@ internal sealed class WebView2FilePreviewWindow : Window, INavigationPreviewWind
         else { NavigationResult = direction; Close(); }
     }
 
-    public void NavigateTo(PreviewMediaKind kind, FilePreviewRequest request, string url, bool hasPrevious, bool hasNext)
+    /// <summary>
+    /// 切到序列里的另一项。图片/视频且页面已就绪时只在页内换图（不重建页面、不丢缩放以外的状态），
+    /// 其余情况整页导航。
+    /// </summary>
+    public void NavigateTo(
+        PreviewMediaKind kind,
+        FilePreviewRequest request,
+        string viewerUrl,
+        string mediaUrl,
+        IReadOnlyList<string> prefetch,
+        bool hasPrevious,
+        bool hasNext)
     {
         if (_titleText is not null) _titleText.Text = request.FileName;
         if (_subtitleText is not null) _subtitleText.Text = kind switch { PreviewMediaKind.Image => "图片预览 · 滚轮缩放，拖动画布移动", PreviewMediaKind.Video => "视频预览 · 滚轮缩放，拖动画面移动", PreviewMediaKind.Audio => "音频预览", _ => "PDF 预览" };
-        _host.Navigate(url);
+
+        if (_pageReady
+            && _host.Core is { } core
+            && kind == _kind
+            && kind is PreviewMediaKind.Image or PreviewMediaKind.Video
+            && !string.IsNullOrEmpty(mediaUrl))
+        {
+            try
+            {
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "navigate",
+                    src = mediaUrl,
+                    title = request.FileName,
+                    prev = hasPrevious,
+                    next = hasNext,
+                    prefetch
+                }));
+                return;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Info("In-page preview navigation failed, falling back to a reload: " + ex.GetType().Name);
+            }
+        }
+
+        _kind = kind;
+        _host.Navigate(viewerUrl);
     }
 
     private void SetStatus(string text)

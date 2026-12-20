@@ -3,7 +3,7 @@
 ## 1. 版本
 
 ```text
-版本：1.0.6
+版本：1.0.7
 阶段：正式版
 平台：Windows x64
 类型：单文件、自包含
@@ -12,8 +12,8 @@
 ## 2. 发布目录
 
 ```text
-releases/1.0.6/
-├─ BetterOneDrive-1.0.6-windows-x64.exe
+releases/1.0.7/
+├─ BetterOneDrive-1.0.7-windows-x64.exe
 ├─ THIRD-PARTY-NOTICES.md
 └─ licenses/
 ```
@@ -30,7 +30,7 @@ dotnet test tests\BetterOneDrive.Core.Tests\BetterOneDrive.Core.Tests.csproj -c 
 要求：
 
 - Release 构建 0 错误。
-- Core 单元测试 40/40 通过。
+- Core 单元测试 71/71 通过（含液态玻璃基准哈希 `09268A4D…53B7FB`）。
 - XAML 编译通过。
 - 原生文件列表在已登录会话下可加载。
 - 上传、下载、新建文件夹、重命名、删除接口路径与客户端单元测试通过。
@@ -46,7 +46,7 @@ dotnet test tests\BetterOneDrive.Core.Tests\BetterOneDrive.Core.Tests.csproj -c 
 
 ```powershell
 $env:TEMP\BetterOneDrive-build
-$env:TEMP\BetterOneDrive-publish\1.0.6
+$env:TEMP\BetterOneDrive-publish\1.0.7
 ```
 
 构建临时目录与发布目录分离；发布完成后清理临时目录。
@@ -62,24 +62,24 @@ dotnet publish src\BetterOneDrive.Desktop\BetterOneDrive.Desktop.csproj `
   -p:PublishTrimmed=false `
   -p:DebugType=embedded `
   -p:PublishDocumentationFiles=false `
-  -o "$env:TEMP\BetterOneDrive-publish\1.0.6"
+  -o "$env:TEMP\BetterOneDrive-publish\1.0.7"
 ```
 
 ## 6. 复制发布产物
 
 ```powershell
-New-Item -ItemType Directory -Path releases\1.0.6 -Force
+New-Item -ItemType Directory -Path releases\1.0.7 -Force
 Copy-Item `
-  "$env:TEMP\BetterOneDrive-publish\1.0.6\BetterOneDrive.Desktop.exe" `
-  "releases\1.0.6\BetterOneDrive-1.0.6-windows-x64.exe" `
+  "$env:TEMP\BetterOneDrive-publish\1.0.7\BetterOneDrive.Desktop.exe" `
+  "releases\1.0.7\BetterOneDrive-1.0.7-windows-x64.exe" `
   -Force
-Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.6 -Force
-Copy-Item licenses releases\1.0.6 -Recurse -Force
+Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.7 -Force
+Copy-Item licenses releases\1.0.7 -Recurse -Force
 ```
 
 ## 7. 发布清单核对
 
-- [ ] 目录名为 `releases/1.0.6/`。
+- [ ] 目录名为 `releases/1.0.7/`。
 - [ ] EXE 名称包含项目名、版本、平台和类型。
 - [ ] 没有 `session.web`、`session.cookies`、`WebView2/`、`*.log`、预览缓存。
 - [ ] 没有 `obj/`、`bin/`、源码或测试文件。
@@ -91,8 +91,23 @@ Copy-Item licenses releases\1.0.6 -Recurse -Force
 
 ```powershell
 Get-FileHash `
-  releases/1.0.6/BetterOneDrive-1.0.6-windows-x64.exe `
+  releases/1.0.7/BetterOneDrive-1.0.7-windows-x64.exe `
   -Algorithm SHA256
+```
+
+### 1.0.7（正式版，已发布 GitHub Releases）
+
+```text
+文件：releases/1.0.7/BetterOneDrive-1.0.7-windows-x64.exe
+大小：45,986,134 字节（约 43.86 MiB）
+SHA256：5DDD7330EA7DDFE2A3379FF557D5FB36E149565B4130E0913B2D1D12F73662D5
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.7
+验证：Release 构建 0 错误、0 警告；Core 单元测试 71/71 通过（含液态玻璃基准哈希 09268A4D…53B7FB、四角/中心/镜像/子矩形采样不变量）；
+      单文件产物启动冒烟通过（12 秒无退出，主窗口正常）；液态玻璃在真实桌面下逐像素核对（渲染结果与合成缓冲一致、边沿透镜带与色散可见、
+      绿色背景经玻璃得到 (18,40,35) 与理论值一致）；图片预览预取实测 405 ms → 3.9 ms（模拟 260 ms RTT 源，同一图片只下载一次）；
+      设置窗口实测 3 块玻璃（整窗 / 侧栏 / 内容卡片）均参与合成；官网与文档版本同步到 1.0.7
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行
 ```
 
 ### 1.0.6（正式版，已发布 GitHub Releases）
@@ -104,6 +119,32 @@ SHA256：B5F1C746D93D65C1D23AE7B439C50BC2DB7CE6E8F8B6E8AF88673F8D28864172
 构建：Release / win-x64 / self-contained / single-file
 ProductVersion：1.0.6
 验证：Release 构建 0 错误、0 警告；Core 单元测试 40/40 通过；Apple 风格界面重做；浏览器 Cookie 账号检测与账号选择；登录令牌页面消息桥；登录成功自动跳转；文件悬停 30ms 即时反馈；官网与社交预览更新到 1.0.6
+```
+
+### 1.0.6beta18（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta18/BetterOneDrive-1.0.6beta18-windows-x64-singlefile.exe
+大小：45,955,753 字节（约 43.83 MiB）
+SHA256：D3938DF8D0974E441DD491885FF39828AF641B7C2793605D4316766FF6E32D37
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta18
+验证：Core 单元测试 65/65 通过（新增 1 条时长边界测试：1 / 0 / -30 → 1 秒，90 秒原样，3600 与 99999 → 3600 秒）；Release 构建 0 错误、0 警告；真实 WinIslands 3.2.3 实测接收 duration_seconds 为 1 / 5 / 3600 的三张卡片，GET /v1/island/active 回读为 2 / 5 / 30，与 WinIslands NotificationPolicy 的 2–30 秒夹取一致（说明我们按输入原样发送、由 WinIslands 归一显示）；单文件产物启动冒烟通过（6 秒无退出）
+未验证：设置窗口“卡片显示时长”输入框的可视化核对与手动输入（需要登录后打开设置窗口，未打断当前桌面会话）
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行
+```
+
+### 1.0.6beta17（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.6beta17/BetterOneDrive-1.0.6beta17-windows-x64-singlefile.exe
+大小：45,955,731 字节（约 43.83 MiB）
+SHA256：FAC39D289E1E3A2DDF1545E7EA87D7202AFF11A829A16BD13E7EEA65FBD17378
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.6beta17
+验证：Core 单元测试 64/64 通过（新增 24 条上岛测试，含真实回环 socket 的端到端投递）；Release 构建 0 错误、0 警告；真实 WinIslands 3.2.3 的 /v1/health 与 /v1/island/push 两轮实测接收五类卡片（单文件下载、文件夹下载、2 项上传合并、上传+下载+同步混合合并、同步完成），GET /v1/island/active 回读的字段、时长、合并文案和按钮动作与推送内容一致，文件夹卡片按钮为 explorer.exe "D:\备份\照片"（打开下载后的文件夹本身）；单文件产物启动冒烟通过（主窗口构造完成、浏览器账号检测正常、7 秒无退出）
+未验证：设置窗口“WinIslands 灵动岛”分组的可视化核对与手动点击“发送测试卡片”（需要登录后打开设置窗口，未打断当前桌面会话）；20+ 个文件的批量下载时合并卡片的长时间行为
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行
 ```
 
 ### 1.0.6beta16（本地 Beta，不上传远端）
@@ -318,6 +359,8 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 | 1.0.4 | 2026-12-06 | Windows x64 | 目录预加载改为 8 路并发和两层预热，默认 64、最高 128；恢复顶部可编辑文件夹路径栏 |
 | 1.0.5 | 2026-12-12 | Windows x64 | 按 Apple 设计语言重做界面（布局参考 Arke）：浅色/深色/跟随系统外观、Apple 开关与分组设置窗口、重做文件列表与缩略图视图、右侧信息检查器、重做登录页/传输/同步/存储页面和警告框；固定顶部路径与操作栏，操作按钮右置并在无选择时禁用 |
 | 1.0.6 | 2026-12-13 | Windows x64 | 正式版：Apple 风格界面重做；全新登录系统与浏览器账号选择；WebView2 页面消息桥自动检测登录；文件悬停 30ms 即时反馈；发布 GitHub Release 与官网 |
+| 1.0.6beta18 | 2026-12-13 | Windows x64 | 灵岛卡片显示时长改为用户自由输入（1–3600 秒，越界自动收回边界值），并在设置与文档中标注 WinIslands 侧 2–30 秒的实际停留限制；仅本地，不上传远端 |
+| 1.0.6beta17 | 2026-12-13 | Windows x64 | 新增 WinIslands 灵动岛传输完成通知：单文件上传/下载、文件夹下载、离线副本与文件夹同步完成时推送卡片；800ms 内完成的多项任务合并为一张；WinIslands 未运行时回退为应用内通知；设置页新增开关、端口、Token、显示时长、打开文件夹按钮与测试卡片；仅本地，不上传远端 |
 | 1.0.6beta16 | 2026-12-13 | Windows x64 | 文件悬停动画收紧：70ms→30ms、提高悬停底色对比；缩略图卡片独立内缩与圆角，减少快速扫过列表时的拖尾；仅本地，不上传远端 |
 | 1.0.6beta15 | 2026-12-12 | Windows x64 | 修复登录成功后不自动跳转：令牌检测改为页面消息桥，移除会在登录页卡住的 ExecuteScriptAsync 轮询；登录页仍停留 login.live.com 时用 FedAuth/RPSSecAuth 兜底导航到 OneDrive；增加导航诊断日志；仅本地，不上传远端 |
 | 1.0.6beta14 | 2026-12-12 | Windows x64 | 登录系统整体重做：独立 LoginViewModel 状态机 + 单列 Apple 风格 LoginView；账号选择、连接进度、取消、内联重试统一；移除旧 WebView2 登录窗口与旧 Provider；保留子进程/降权/脚本超时修复；仅本地，不上传远端 |
