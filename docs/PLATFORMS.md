@@ -4,9 +4,9 @@
 
 | 平台 | 状态 | 文件管理方式 |
 | --- | --- | --- |
-| Windows x64 | ✅ 1.0.7 | WebView2 登录 + 原生 Avalonia 文件管理器 |
-| macOS | 🧩 预留 | 计划 WKWebView 登录 + 原生 UI |
-| Android | 🧩 预留 | 计划 Android WebView 登录 + 原生 UI |
+| Windows x64 | ✅ 1.0.8 正式版 | WebView2 登录 + 原生 Avalonia 文件管理器 + 1.0.8 全部新功能 |
+| macOS | 🚧 基础版（1.0.8，未实机验证、未签名） | 独立 Avalonia 应用：系统浏览器 OAuth PKCE（自填 Entra 客户端 ID）+ Microsoft Graph |
+| Android | 🚧 基础版（1.0.8，真机启动冒烟通过） | 原生 Android 应用：系统 WebView 登录 + Core `OneDriveWebClient`，Keystore AES-GCM 会话、多账号、回收站、仅 Wi-Fi 传输、照片缩略图列表 |
 
 ## 2. Windows x64
 

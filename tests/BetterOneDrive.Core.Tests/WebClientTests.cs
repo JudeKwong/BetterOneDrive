@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using BetterOneDrive.Core.Auth;
 using BetterOneDrive.Core.Models;
+using BetterOneDrive.Core.Photos;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Web;
 using Xunit;
@@ -119,6 +120,50 @@ public sealed class WebClientTests
         Assert.Equal(14, range.RangeEnd);
         Assert.Equal("text/plain", range.ContentType);
         Assert.Equal("hello", await reader.ReadToEndAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task PhotoChildrenPage_ReturnsAbsoluteNextLinkAndCanResumeFromIt()
+    {
+        var requests = new List<HttpRequestMessage>();
+        var handler = new StubHandler((request, _) =>
+        {
+            requests.Add(request);
+            if (requests.Count == 1)
+            {
+                return Json(
+                    """
+                    {
+                      "value": [{ "id": "A", "name": "A.jpg", "file": { "mimeType": "image/jpeg" } }],
+                      "@odata.nextLink": "https://onedrive.live.com/_api/v2.0/drive/root/children?$skiptoken=2"
+                    }
+                    """);
+            }
+
+            return Json("""{ "value": [{ "id": "B", "name": "B.jpg", "file": { "mimeType": "image/jpeg" } }] }""");
+        });
+
+        var client = CreateClient(handler);
+        var first = await client.GetPhotoChildrenPageAsync(
+            string.Empty,
+            null,
+            TestContext.Current.CancellationToken);
+        Assert.Single(first.Value);
+        Assert.Equal(
+            "https://onedrive.live.com/_api/v2.0/drive/root/children?$skiptoken=2",
+            first.NextLink);
+        var second = await client.GetPhotoChildrenPageAsync(
+            string.Empty,
+            first.NextLink,
+            TestContext.Current.CancellationToken);
+        Assert.Equal("B", Assert.Single(second.Value).Id);
+        Assert.Null(second.NextLink);
+        Assert.Equal(2, requests.Count);
+        Assert.All(requests, request =>
+        {
+            Assert.Equal("Bearer test-token", request.Headers.Authorization?.ToString());
+            Assert.Contains("FedAuth=secret", request.Headers.GetValues("Cookie").Single());
+        });
     }
     [Fact]
     public async Task CreateRenameAndDelete_UseExpectedMethods()

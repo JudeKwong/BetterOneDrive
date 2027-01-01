@@ -40,6 +40,12 @@ public sealed class DriveItem
     [JsonPropertyName("file")]
     public DriveItemFile? File { get; set; }
 
+    [JsonPropertyName("photo")]
+    public DriveItemPhoto? Photo { get; set; }
+
+    [JsonPropertyName("image")]
+    public DriveItemImage? Image { get; set; }
+
     [JsonPropertyName("parentReference")]
     public ParentReference? ParentReference { get; set; }
 
@@ -60,6 +66,12 @@ public sealed class DriveItem
 
     [JsonIgnore]
     public string? MimeType => Effective.File?.MimeType;
+
+    [JsonIgnore]
+    public DriveItemPhoto? PhotoInfo => Effective.Photo;
+
+    [JsonIgnore]
+    public DriveItemImage? ImageInfo => Effective.Image;
 
     public ItemRef ToItemRef()
     {
@@ -90,6 +102,52 @@ public sealed class DriveItemHashes
 
     [JsonPropertyName("sha1Hash")]
     public string? Sha1Hash { get; set; }
+}
+
+public sealed class DriveItemPhoto
+{
+    [JsonPropertyName("takenDateTime")]
+    public DateTimeOffset? TakenDateTime { get; set; }
+
+    [JsonPropertyName("cameraMake")]
+    public string? CameraMake { get; set; }
+
+    [JsonPropertyName("cameraModel")]
+    public string? CameraModel { get; set; }
+
+    [JsonPropertyName("exposureNumerator")]
+    public double? ExposureNumerator { get; set; }
+
+    [JsonPropertyName("exposureDenominator")]
+    public double? ExposureDenominator { get; set; }
+
+    [JsonPropertyName("fNumber")]
+    public double? FNumber { get; set; }
+
+    [JsonPropertyName("focalLength")]
+    public double? FocalLength { get; set; }
+
+    [JsonPropertyName("iso")]
+    public int? Iso { get; set; }
+
+    [JsonPropertyName("orientation")]
+    public int? Orientation { get; set; }
+
+    /// <summary>Some OneDrive web responses place dimensions on photo instead of image.</summary>
+    [JsonPropertyName("width")]
+    public int? Width { get; set; }
+
+    [JsonPropertyName("height")]
+    public int? Height { get; set; }
+}
+
+public sealed class DriveItemImage
+{
+    [JsonPropertyName("width")]
+    public int? Width { get; set; }
+
+    [JsonPropertyName("height")]
+    public int? Height { get; set; }
 }
 
 public sealed class ParentReference

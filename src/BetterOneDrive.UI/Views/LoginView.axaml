@@ -6,18 +6,18 @@
 
   <UserControl.Styles>
     <Style Selector="Border.login-card">
-      <Setter Property="Background" Value="{DynamicResource GlassContentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource GlassCardStrongBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="24" />
-      <Setter Property="BoxShadow" Value="0 26 70 0 #24000000" />
+      <Setter Property="CornerRadius" Value="28" />
+      <Setter Property="BoxShadow" Value="inset 0 1 0 0 #40FFFFFF, 0 30 80 0 #33101828" />
     </Style>
 
     <Style Selector="Border.account-row">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderSoftBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="CornerRadius" Value="16" />
       <Setter Property="Padding" Value="14,12" />
       <Setter Property="Transitions">
         <Transitions>
@@ -43,7 +43,7 @@
     <Style Selector="ListBox.account-list > ListBoxItem /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="CornerRadius" Value="16" />
     </Style>
 
     <Style Selector="ListBox.account-list > ListBoxItem:pointerover">
@@ -71,23 +71,24 @@
     </Style>
 
     <Style Selector="Button.login-primary">
-      <Setter Property="Height" Value="44" />
+      <Setter Property="Height" Value="46" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="CornerRadius" Value="14" />
     </Style>
 
     <Style Selector="Button.login-secondary">
-      <Setter Property="Height" Value="42" />
+      <Setter Property="Height" Value="44" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="CornerRadius" Value="14" />
     </Style>
 
     <Style Selector="TextBlock.login-title">
-      <Setter Property="FontSize" Value="30" />
+      <Setter Property="FontSize" Value="32" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="LineHeight" Value="36" />
+      <Setter Property="LineHeight" Value="38" />
+      <Setter Property="LetterSpacing" Value="-0.6" />
     </Style>
 
     <Style Selector="TextBlock.login-subtitle">
@@ -106,16 +107,51 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid>
-    <!-- A single quiet sheet: the eye lands on the account, not on decoration. -->
+  <Grid ClipToBounds="True">
+    <!-- 柔和环境光：让玻璃卡片在抓屏关闭时仍能读到折射色彩与深度。 -->
+    <Ellipse Width="460" Height="460" HorizontalAlignment="Left" VerticalAlignment="Top"
+             Margin="-160,-170,0,0" Opacity="0.62" IsHitTestVisible="False">
+      <Ellipse.Fill>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Color="#660A84FF" Offset="0" />
+          <GradientStop Color="#000A84FF" Offset="1" />
+        </LinearGradientBrush>
+      </Ellipse.Fill>
+    </Ellipse>
+    <Ellipse Width="520" Height="520" HorizontalAlignment="Right" VerticalAlignment="Top"
+             Margin="0,-230,-200,0" Opacity="0.55" IsHitTestVisible="False">
+      <Ellipse.Fill>
+        <LinearGradientBrush StartPoint="100%,0%" EndPoint="0%,100%">
+          <GradientStop Color="#55BF5AF2" Offset="0" />
+          <GradientStop Color="#00BF5AF2" Offset="1" />
+        </LinearGradientBrush>
+      </Ellipse.Fill>
+    </Ellipse>
+    <Ellipse Width="520" Height="520" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+             Margin="-190,0,0,-240" Opacity="0.48" IsHitTestVisible="False">
+      <Ellipse.Fill>
+        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+          <GradientStop Color="#5540C7E0" Offset="0" />
+          <GradientStop Color="#0040C7E0" Offset="1" />
+        </LinearGradientBrush>
+      </Ellipse.Fill>
+    </Ellipse>
+
+    <!-- 一张带真实边沿折射的玻璃登录卡，信息层级保持单一。 -->
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel Width="448" MaxWidth="448" Margin="28,26,28,34"
+      <StackPanel Width="456" MaxWidth="456" Margin="28,26,28,34"
                   HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="0">
 
-        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-          <Image Source="avares://BetterOneDrive.UI/Assets/Logo.png" Width="30" Height="30" />
+        <StackPanel Orientation="Horizontal" Spacing="11" HorizontalAlignment="Center">
+          <Border Width="40" Height="40" CornerRadius="14"
+                  Background="{DynamicResource GlassFieldBrush}"
+                  BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                  BoxShadow="inset 0 1 0 0 #40FFFFFF">
+            <Image Source="avares://BetterOneDrive.UI/Assets/Logo.png" Width="24" Height="24"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
           <StackPanel VerticalAlignment="Center" Spacing="1">
-            <TextBlock Text="BetterOneDrive" FontSize="14" FontWeight="SemiBold" />
+            <TextBlock Text="BetterOneDrive" FontSize="15" FontWeight="SemiBold" />
             <TextBlock Text="原生 OneDrive 文件管理器" Classes="caption2" />
           </StackPanel>
         </StackPanel>
@@ -126,10 +162,10 @@
                    Text="使用这台电脑上已有的 Microsoft 账号，或打开 Microsoft 官方登录页。"
                    Classes="login-subtitle" />
 
-        <Panel Margin="0,24,0,0">
-          <glass:LiquidGlassLayer Preset="Pane" CornerRadius="24" />
+        <Panel Margin="0,26,0,0">
+          <glass:LiquidGlassLayer Preset="Pane" CornerRadius="28" />
           <Border Classes="login-card">
-            <StackPanel Margin="26,24,26,22">
+            <StackPanel Margin="28,26,28,24">
 
             <!-- Detecting: one sentence, one progress line, no skeleton theatre. -->
             <StackPanel IsVisible="{Binding ShowDetecting}" Spacing="14">

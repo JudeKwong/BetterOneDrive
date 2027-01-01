@@ -3,19 +3,141 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BetterOneDrive - 原生 OneDrive Windows 文件管理器</title>
-  <meta name="description" content="BetterOneDrive 是一款第三方原生 Windows OneDrive 文件管理器。使用 Microsoft 浏览器登录，支持多选批量操作、文件预览、传输中心、回收站、分享与文件夹同步。">
-  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-  <meta property="og:title" content="BetterOneDrive - 原生 OneDrive 文件管理器">
-  <meta property="og:description" content="通过 Microsoft 登录，在原生 Windows 窗口中管理 OneDrive 文件。">
+  <title>BetterOneDrive — 原生 OneDrive Windows 文件管理器</title>
+  <meta name="description" content="BetterOneDrive 是第三方的原生 Windows OneDrive 文件管理器，支持多选批量操作、文件预览、传输中心、回收站、分享与文件夹同步，免费使用。">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="author" content="JudeKwong">
+  <link rel="canonical" href="https://betteronedrive.judekwong.com/">
+  <meta name="theme-color" content="#eef2fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#070c17" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://betteronedrive.JudeKwong.com/">
-  <meta property="og:image" content="https://betteronedrive.JudeKwong.com/assets/og-image.png">
+  <meta property="og:site_name" content="BetterOneDrive">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="BetterOneDrive — 原生 OneDrive Windows 文件管理器">
+  <meta property="og:description" content="通过 Microsoft 官方页面登录，在原生 Windows 窗口中管理 OneDrive 文件。">
+  <meta property="og:url" content="https://betteronedrive.judekwong.com/">
+  <meta property="og:image" content="https://betteronedrive.judekwong.com/assets/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="BetterOneDrive：原生 OneDrive Windows 文件管理器">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="BetterOneDrive — 原生 OneDrive Windows 文件管理器">
+  <meta name="twitter:description" content="通过 Microsoft 官方页面登录，在原生 Windows 窗口中管理 OneDrive 文件。">
+  <meta name="twitter:image" content="https://betteronedrive.judekwong.com/assets/og-image.png">
+  <meta name="twitter:image:alt" content="BetterOneDrive：原生 OneDrive Windows 文件管理器">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://betteronedrive.judekwong.com/#website",
+        "url": "https://betteronedrive.judekwong.com/",
+        "name": "BetterOneDrive",
+        "description": "BetterOneDrive 是第三方的原生 Windows OneDrive 文件管理器。",
+        "inLanguage": "zh-CN",
+        "publisher": { "@id": "https://betteronedrive.judekwong.com/#author" }
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://betteronedrive.judekwong.com/#webpage",
+        "url": "https://betteronedrive.judekwong.com/",
+        "name": "BetterOneDrive — 原生 OneDrive Windows 文件管理器",
+        "description": "BetterOneDrive 是第三方的原生 Windows OneDrive 文件管理器，支持多选批量操作、文件预览、传输中心、回收站、分享与文件夹同步。",
+        "isPartOf": { "@id": "https://betteronedrive.judekwong.com/#website" },
+        "about": { "@id": "https://betteronedrive.judekwong.com/#software" },
+        "mainEntity": { "@id": "https://betteronedrive.judekwong.com/#software" },
+        "inLanguage": "zh-CN",
+        "dateModified": "2026-12-31",
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://betteronedrive.judekwong.com/assets/og-image.png",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://betteronedrive.judekwong.com/#author",
+        "name": "JudeKwong",
+        "url": "https://github.com/JudeKwong",
+        "sameAs": ["https://github.com/JudeKwong"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://betteronedrive.judekwong.com/#software",
+        "name": "BetterOneDrive",
+        "url": "https://betteronedrive.judekwong.com/",
+        "description": "第三方的原生 Windows OneDrive 文件管理器：文件浏览、多选批量操作、预览、传输中心、回收站、分享与文件夹同步。",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Windows 10 1809+ / Windows 11 (x64)",
+        "softwareVersion": "1.0.8",
+        "downloadUrl": "https://github.com/JudeKwong/BetterOneDrive/releases",
+        "codeRepository": "https://github.com/JudeKwong/BetterOneDrive",
+        "image": "https://betteronedrive.judekwong.com/assets/og-image.png",
+        "screenshot": "https://betteronedrive.judekwong.com/assets/og-image.png",
+        "featureList": [
+          "多选与批量操作",
+          "文件快速预览",
+          "传输中心",
+          "回收站与历史版本",
+          "分享管理",
+          "文件夹同步"
+        ],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+        "author": { "@id": "https://betteronedrive.judekwong.com/#author" },
+        "publisher": { "@id": "https://betteronedrive.judekwong.com/#author" },
+        "inLanguage": "zh-CN"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://betteronedrive.judekwong.com/#faq",
+        "inLanguage": "zh-CN",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "登录凭据如何保存？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "网页访问令牌和 Cookie 快照保存在本机数据目录，并使用 Windows DPAPI 当前用户作用域加密。BetterOneDrive 不接触密码。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "为什么需要 WebView2？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "登录和必要时的会话刷新由 Microsoft Edge WebView2 承载。主文件界面是原生 Avalonia，不是 OneDrive 网页套壳。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "文件接口稳定吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "文件管理使用 OneDrive 官方网页同源的 _api/v2.0 接口，不是稳定公开 API。Microsoft 调整网页接口时，部分能力可能需要更新。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "支持哪些平台？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "当前正式发布 Windows x64。代码结构已为 macOS 和 Android 预留，但尚未提供可发布的安装包。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <link rel="icon" href="/assets/betteronedrive.ico">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=20270101">
 </head>
 <body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="nav-wrap">
     <nav class="nav container" aria-label="主导航">
       <a class="brand" href="/" aria-label="BetterOneDrive 首页">
@@ -32,10 +154,10 @@
     </nav>
   </header>
 
-  <main>
+  <main id="main">
     <section class="hero container">
       <div class="hero-copy">
-        <p class="eyebrow">Windows 10 / 11 · x64 · 1.0.7</p>
+        <p class="eyebrow">Windows 10 / 11 · x64 · 1.0.8</p>
         <h1>OneDrive。<br><span>现在更像文件管理器。</span></h1>
         <p class="lead">BetterOneDrive 是 OneDrive 的第三方 Windows 客户端。通过 Microsoft 官方页面登录，文件浏览、批量操作、预览、传输、回收站与同步都在原生窗口中完成。</p>
         <div class="hero-actions">
@@ -44,14 +166,15 @@
             下载 Windows 版          </a>
           <a class="button button-secondary" href="https://github.com/JudeKwong/BetterOneDrive" target="_blank" rel="noreferrer">查看源代码</a>
         </div>
-        <div class="hero-points">
-          <span>无需应用程序 ID</span>
-          <span>自包含单文件</span>
-          <span>不接触登录密码</span>
-        </div>
+        <ul class="hero-points">
+          <li>无需应用程序 ID</li>
+          <li>自包含单文件</li>
+          <li>不接触登录密码</li>
+        </ul>
       </div>
 
-      <div class="hero-visual" role="img" aria-label="BetterOneDrive 主界面示意：左侧导航、路径栏和文件列表">
+      <div class="hero-stage">
+      <div class="hero-visual" role="img" aria-label="BetterOneDrive 主界面示意：液态玻璃桌面上的左侧导航、路径栏和文件列表">
         <div class="window">
           <div class="window-bar">
             <span class="window-title">BetterOneDrive</span>
@@ -121,13 +244,14 @@
           </div>
         </div>
       </div>
+      </div>
     </section>
 
     <section class="metrics container" aria-label="产品概况">
       <div><strong>原生</strong><span>Avalonia 文件界面</span></div>
       <div><strong>单文件</strong><span>无需安装 .NET</span></div>
-      <div><strong>40</strong><span>单元测试通过</span></div>
-      <div><strong>43.7 MiB</strong><span>Windows x64 发布包</span></div>
+      <div><strong>本地</strong><span>凭据由 DPAPI 加密</span></div>
+      <div><strong>可选</strong><span>液态玻璃与灵动岛通知</span></div>
     </section>
 
     <section id="features" class="section container">
@@ -143,14 +267,16 @@
           </div>
           <h3>传输中心</h3>
           <p>上传与下载分别管理，显示总速度、任务速度、进度和并发数，支持重试、限速、暂停与继续。</p>
+          <div class="transfer-meta"><span>上传与下载并行</span><span>72%</span></div>
           <div class="mini-progress"><span style="width:72%"></span></div>
         </article>
-        <article class="feature">
+        <article class="feature feature-medium">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/></svg>
           </div>
           <h3>快速预览</h3>
           <p>预览文本、代码、图片、PDF、音频、视频、Office 文档与 ZIP 内容，缓存可随时清理。</p>
+          <div class="file-chips" aria-hidden="true"><span>PDF</span><span>图片</span><span>视频</span><span>文本</span></div>
         </article>
         <article class="feature">
           <div class="feature-icon">
@@ -173,12 +299,19 @@
           <h3>分享管理</h3>
           <p>创建查看、编辑或组织内链接，可设置有效期与密码，并集中管理已有权限。</p>
         </article>
-        <article class="feature feature-wide">
-          <div class="feature-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h11a4 4 0 0 1 0 8H9"/><path d="m7 5-3 3 3 3"/><path d="M20 16H9a4 4 0 0 1 0-8h6"/><path d="m17 13 3 3-3 3"/></svg>
+        <article class="feature feature-full">
+          <div class="feature-body">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h11a4 4 0 0 1 0 8H9"/><path d="m7 5-3 3 3 3"/><path d="M20 16H9a4 4 0 0 1 0-8h6"/><path d="m17 13 3 3-3 3"/></svg>
+            </div>
+            <h3>文件夹同步</h3>
+            <p>在本地与 OneDrive 之间单向或双向同步，支持排除规则、定时执行与冲突副本。同步采用保守策略，不会自动传播删除。</p>
           </div>
-          <h3>文件夹同步</h3>
-          <p>在本地与 OneDrive 之间单向或双向同步，支持排除规则、定时执行与冲突副本。同步采用保守策略，不会自动传播删除。</p>
+          <div class="sync-diagram" aria-hidden="true">
+            <span class="sync-node">本地文件夹<small>你的目录</small></span>
+            <span class="sync-arrow">⇄</span>
+            <span class="sync-node">OneDrive<small>云端目录</small></span>
+          </div>
         </article>
       </div>
     </section>
@@ -198,7 +331,7 @@
       <div class="visual-card" role="img" aria-label="文件区右键菜单示意">
         <div class="visual-card-top"><span>文件区右键菜单</span></div>
         <div class="context-menu" aria-hidden="true">
-          <span>新建文件夹</span>
+          <span class="is-highlighted">新建文件夹</span>
           <span>新建文本文件</span>
           <span>上传文件</span>
           <span>上传文件夹</span>
@@ -213,19 +346,19 @@
     <section id="download" class="section container">
       <div class="download-card">
         <div class="download-copy">
-          <p class="kicker">正式版 1.0.7</p>
+          <p class="kicker">正式版 1.0.8</p>
           <h2>下载 BetterOneDrive</h2>
           <p>Windows 10 1809+ / Windows 11 · x64 · 自包含单文件 · 需要 Microsoft Edge WebView2 Runtime。</p>
         </div>
         <div class="download-actions">
-          <a class="button button-primary" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">前往 GitHub Releases</a>
-          <a class="button button-secondary" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">查看全部版本</a>
+          <a class="button button-on-dark" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">前往 GitHub Releases</a>
+          <a class="button button-ghost-on-dark" href="https://github.com/JudeKwong/BetterOneDrive/releases" target="_blank" rel="noreferrer">查看全部版本</a>
         </div>
       </div>
       <p class="disclaimer">BetterOneDrive 是第三方客户端，不隶属于 Microsoft，也未获得 Microsoft 背书。OneDrive 和 Microsoft 是 Microsoft Corporation 的商标。</p>
     </section>
 
-    <section class="faq container">
+    <section class="faq container" id="faq">
       <div class="section-head compact">
         <p class="kicker">说明</p>
         <h2>发布前需要了解</h2>

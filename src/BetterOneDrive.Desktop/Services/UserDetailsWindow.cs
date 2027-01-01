@@ -70,8 +70,8 @@ internal sealed class UserDetailsWindow : Window
             Spacing = 0,
             Children =
             {
-                new TextBlock { Text = "用户详情", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
-                new TextBlock { Text = "账户与存储空间信息", FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 4, 0, 0) },
+                UiTheme.WindowTitle("用户详情"),
+                WithMargin(UiTheme.WindowSubtitle("账户与存储空间信息"), new Thickness(0, 4, 0, 0)),
                 WithMargin(avatar, new Thickness(0, 24, 0, 0)),
                 new TextBlock
                 {
@@ -97,22 +97,15 @@ internal sealed class UserDetailsWindow : Window
         var close = new Button
         {
             Content = "关闭",
-            Padding = new Thickness(18, 8),
-            Background = UiTheme.SurfaceAlt,
-            Foreground = UiTheme.Text,
-            BorderThickness = new Thickness(1),
-            BorderBrush = UiTheme.Border,
-            CornerRadius = new CornerRadius(12)
+            MinWidth = 84,
+            Classes = { "primary" }
         };
         close.Click += (_, _) => Close(false);
         var logout = new Button
         {
             Content = "退出登录",
-            Padding = new Thickness(18, 8),
-            Background = UiTheme.DangerSoft,
-            Foreground = UiTheme.Danger,
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(12)
+            MinWidth = 96,
+            Classes = { "dangerGhost" }
         };
         logout.Click += (_, _) => Close(true);
         var footer = new Border
@@ -131,7 +124,7 @@ internal sealed class UserDetailsWindow : Window
 
         Content = new Grid
         {
-            Margin = new Thickness(28),
+            Margin = new Thickness(28, 24, 28, 22),
             RowDefinitions = new RowDefinitions("*,Auto"),
             Children =
             {
@@ -141,6 +134,13 @@ internal sealed class UserDetailsWindow : Window
                     VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
                 },
                 PlaceFooter(footer)
+            }
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape)
+            {
+                Close(false);
             }
         };
     }

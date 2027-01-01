@@ -1,6 +1,9 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -9,6 +12,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using BetterOneDrive.Core.Services;
 using BetterOneDrive.Core.Web;
@@ -23,6 +28,11 @@ public partial class MainWindow : Window
     private bool _forceClose;
     private Avalonia.Point _dragStart;
     private TrayIcon? _trayIcon;
+    private readonly GlobalHotkeyService _hotkeys = new();
+    private ITaskbarList3? _taskbar;
+    private bool _taskbarTried;
+    private readonly ConditionalWeakTable<Control, PhotoItemViewModel> _attachedPhotoCells = new();
+    private readonly ConditionalWeakTable<Control, PhotoAlbumViewModel> _attachedAlbumCards = new();
 
     public MainWindow()
     {
@@ -32,6 +42,7 @@ public partial class MainWindow : Window
         Closing += OnWindowClosing;
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         CreateTrayIcon();
         AppLog.Info("MainWindow constructor completed.");
     }
@@ -44,6 +55,9 @@ public partial class MainWindow : Window
         NativeWindowChrome.Apply(this);
         if (ViewModel is { } viewModel)
         {
+            viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            UpdateTrayAndTaskbar();
+            ApplyHotkeys();
             await viewModel.InitializeAsync();
         }
     }
@@ -90,6 +104,16 @@ public partial class MainWindow : Window
             exit.Click += (_, _) => ExitFromTray();
             menu.Items.Add(show);
             menu.Items.Add(newWindow);
+            var trayScreenshot = new NativeMenuItem("截图并上传");
+            trayScreenshot.Click += (_, _) => ViewModel?.UploadScreenshotCommand.Execute(null);
+            var trayClipboard = new NativeMenuItem("上传剪贴板图片");
+            trayClipboard.Click += (_, _) => ViewModel?.UploadClipboardImageCommand.Execute(null);
+            var trayUpload = new NativeMenuItem("上传文件…");
+            trayUpload.Click += (_, _) => ViewModel?.UploadCommand.Execute(null);
+            menu.Items.Add(new NativeMenuItemSeparator());
+            menu.Items.Add(trayScreenshot);
+            menu.Items.Add(trayClipboard);
+            menu.Items.Add(trayUpload);
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(exit);
             _trayIcon.Menu = menu;
@@ -260,6 +284,149 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnPhotoGridSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        ViewModel?.PhotoLibrary.SetViewportWidth(e.NewSize.Width);
+    }
+
+    private async void OnPhotoCellPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control control || control.DataContext is not PhotoItemViewModel photo)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (e.ClickCount >= 2)
+        {
+            await OpenPhotoWithScrollRestoreAsync(photo);
+            return;
+        }
+
+        ViewModel?.PhotoLibrary.OnPhotoCellPointerPressed(
+            photo,
+            (e.KeyModifiers & KeyModifiers.Control) != 0,
+            (e.KeyModifiers & KeyModifiers.Shift) != 0,
+            isDoubleClick: false);
+    }
+
+    private async Task OpenPhotoWithScrollRestoreAsync(PhotoItemViewModel photo)
+    {
+        var scrollViewer = PhotoGridList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        var offset = scrollViewer?.Offset ?? default;
+        try
+        {
+            if (ViewModel is { } viewModel)
+            {
+                await viewModel.PhotoLibrary.OpenPhotoAsync(photo);
+            }
+        }
+        finally
+        {
+            if (scrollViewer is not null)
+            {
+                await Dispatcher.UIThread.InvokeAsync(
+                    () => scrollViewer.Offset = offset,
+                    DispatcherPriority.Background);
+            }
+        }
+    }
+
+    private void OnPhotoCellAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is not Control control || control.DataContext is not PhotoItemViewModel photo)
+        {
+            return;
+        }
+
+        _attachedPhotoCells.Remove(control);
+        _attachedPhotoCells.Add(control, photo);
+        photo.AttachThumbnail();
+    }
+
+    private void OnPhotoCellDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control control && _attachedPhotoCells.TryGetValue(control, out var photo))
+        {
+            _attachedPhotoCells.Remove(control);
+            photo.DetachThumbnail();
+        }
+    }
+
+    private void OnPhotoCellDataContextChanged(object? sender, EventArgs e)
+    {
+        if (sender is not Control control)
+        {
+            return;
+        }
+
+        if (_attachedPhotoCells.TryGetValue(control, out var previous))
+        {
+            _attachedPhotoCells.Remove(control);
+            previous.DetachThumbnail();
+        }
+
+        if (control.GetVisualRoot() is not null && control.DataContext is PhotoItemViewModel current)
+        {
+            _attachedPhotoCells.Add(control, current);
+            current.AttachThumbnail();
+        }
+    }
+
+    private void OnAlbumCardClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PhotoAlbumViewModel album } && ViewModel is { } viewModel)
+        {
+            viewModel.PhotoLibrary.SelectAlbumCommand.Execute(album);
+        }
+    }
+
+    private void OnAlbumCardAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is not Control control || control.DataContext is not PhotoAlbumViewModel album)
+        {
+            return;
+        }
+
+        _attachedAlbumCards.Remove(control);
+        _attachedAlbumCards.Add(control, album);
+        album.Cover?.AttachThumbnail();
+    }
+
+    private void OnAlbumCardDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control control && _attachedAlbumCards.TryGetValue(control, out var album))
+        {
+            _attachedAlbumCards.Remove(control);
+            album.Cover?.DetachThumbnail();
+        }
+    }
+
+    private void OnAlbumCardDataContextChanged(object? sender, EventArgs e)
+    {
+        if (sender is not Control control)
+        {
+            return;
+        }
+
+        if (_attachedAlbumCards.TryGetValue(control, out var previous))
+        {
+            _attachedAlbumCards.Remove(control);
+            previous.Cover?.DetachThumbnail();
+        }
+
+        if (control.GetVisualRoot() is not null && control.DataContext is PhotoAlbumViewModel current)
+        {
+            _attachedAlbumCards.Add(control, current);
+            current.Cover?.AttachThumbnail();
+        }
+    }
+
     private void OnFileListPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         var point = e.GetCurrentPoint(this);
@@ -361,7 +528,203 @@ public partial class MainWindow : Window
         }
 
         _shutdownPrepared = true;
+        if (ViewModel is { } closingViewModel)
+        {
+            closingViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
+        _hotkeys.Dispose();
+        try
+        {
+            var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (_taskbar is not null && handle != IntPtr.Zero)
+            {
+                _taskbar.SetProgressState(handle, 0);
+            }
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException)
+        {
+            // The taskbar is gone while the window is closing.
+        }
+
         ViewModel?.PrepareForShutdown();
         _trayIcon?.Dispose();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MainWindowViewModel.TrayTooltipText):
+            case nameof(MainWindowViewModel.TransferProgressPercent):
+            case nameof(MainWindowViewModel.TaskbarProgressState):
+                UpdateTrayAndTaskbar();
+                break;
+            case nameof(MainWindowViewModel.GlobalHotkeysEnabled):
+            case nameof(MainWindowViewModel.ScreenshotHotkey):
+            case nameof(MainWindowViewModel.ClipboardUploadHotkey):
+                ApplyHotkeys();
+                break;
+        }
+    }
+
+    private void ApplyHotkeys()
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        _hotkeys.Apply(
+            viewModel.GlobalHotkeysEnabled,
+            viewModel.ScreenshotHotkey,
+            () => viewModel.UploadScreenshotCommand.Execute(null),
+            viewModel.ClipboardUploadHotkey,
+            () => viewModel.UploadClipboardImageCommand.Execute(null));
+    }
+
+    private void UpdateTrayAndTaskbar()
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (_trayIcon is not null)
+        {
+            _trayIcon.ToolTipText = viewModel.TrayTooltipText;
+        }
+
+        UpdateTaskbarProgress(viewModel);
+    }
+
+    private void UpdateTaskbarProgress(MainWindowViewModel viewModel)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero)
+            {
+                return;
+            }
+
+            if (!_taskbarTried)
+            {
+                _taskbarTried = true;
+                _taskbar = (ITaskbarList3)new TaskbarListCom();
+                _taskbar.HrInit();
+            }
+
+            if (_taskbar is null)
+            {
+                return;
+            }
+
+            if (!viewModel.TaskbarProgressEnabled || viewModel.TaskbarProgressState == 0)
+            {
+                _taskbar.SetProgressState(handle, 0);
+                return;
+            }
+
+            // TBPF_NORMAL = 2, TBPF_PAUSED = 8
+            _taskbar.SetProgressState(handle, viewModel.TaskbarProgressState == 2 ? 8 : 2);
+            var completed = (ulong)Math.Clamp(viewModel.TransferProgressPercent, 0d, 100d) * 100UL;
+            _taskbar.SetProgressValue(handle, completed, 10000UL);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or EntryPointNotFoundException)
+        {
+            AppLog.Info("Taskbar progress is unavailable: " + ex.GetType().Name);
+            _taskbar = null;
+        }
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var control = (e.KeyModifiers & KeyModifiers.Control) != 0;
+        if (control && e.Key == Key.K)
+        {
+            viewModel.OpenCommandPaletteCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (control && e.Key == Key.T)
+        {
+            viewModel.NewTabCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5)
+        {
+            viewModel.RefreshCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnTabClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: WorkspaceTabViewModel tab } && ViewModel is { } viewModel)
+        {
+            viewModel.SwitchTabCommand.Execute(tab);
+        }
+    }
+
+    private void OnTabCloseClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: WorkspaceTabViewModel tab } && ViewModel is { } viewModel)
+        {
+            viewModel.CloseTabCommand.Execute(tab);
+        }
+    }
+
+    private void OnSecondarySelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox listBox && ViewModel is { } viewModel)
+        {
+            viewModel.SetSecondarySelection(listBox.SelectedItems?.OfType<DriveItemViewModel>() ?? []);
+        }
+    }
+
+    private async void OnSecondaryDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (ViewModel is { } viewModel && sender is ListBox { SelectedItem: DriveItemViewModel item })
+        {
+            await viewModel.OpenSecondaryItemAsync(item);
+        }
+    }
+
+    [ComImport]
+    [Guid("ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList3
+    {
+        void HrInit();
+
+        void AddTab(IntPtr hwnd);
+
+        void DeleteTab(IntPtr hwnd);
+
+        void ActivateTab(IntPtr hwnd);
+
+        void SetActiveAlt(IntPtr hwnd);
+
+        void MarkFullscreenWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool fullscreen);
+
+        void SetProgressValue(IntPtr hwnd, ulong completed, ulong total);
+
+        void SetProgressState(IntPtr hwnd, int flags);
+    }
+
+    [ComImport]
+    [Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    private class TaskbarListCom
+    {
     }
 }

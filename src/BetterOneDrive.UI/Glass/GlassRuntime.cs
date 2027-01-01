@@ -20,20 +20,21 @@ public enum GlassPreset
 /// </summary>
 public static class GlassRuntime
 {
-    private static bool _enabled = OperatingSystem.IsWindows() && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
-
     /// <summary>当前实现是否具备抓屏与排除能力（仅 Windows 10 2004+）。</summary>
     public static bool IsSupported => OperatingSystem.IsWindows() && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
 
+    private static readonly GlassActivationState State = new(IsSupported, defaultEnabled: true);
+
+    /// <summary>当前实际生效的玻璃状态；不支持的平台永远为 false。</summary>
     public static bool Enabled
     {
-        get => _enabled && IsSupported;
+        get => State.Enabled;
         set
         {
-            var wanted = value && IsSupported;
-            if (_enabled == wanted) return;
-            _enabled = wanted;
-            Changed?.Invoke();
+            if (State.SetEnabled(value))
+            {
+                Changed?.Invoke();
+            }
         }
     }
 

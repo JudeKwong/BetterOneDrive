@@ -7,9 +7,13 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Styling;
 using BetterOneDrive.Core.Auth;
+using BetterOneDrive.Core.Archives;
 using BetterOneDrive.Core.Island;
 using BetterOneDrive.Core.Models;
+using BetterOneDrive.Core.Network;
+using BetterOneDrive.Core.Photos;
 using BetterOneDrive.Core.Services;
+using BetterOneDrive.Core.Sync;
 using BetterOneDrive.Core.Utilities;
 using BetterOneDrive.Core.Web;
 using BetterOneDrive.UI.Services;
@@ -23,9 +27,10 @@ namespace BetterOneDrive.UI.ViewModels;
 /// flow and for refreshing the web session token; the file list and every file operation are
 /// native BetterOneDrive controls.
 /// </summary>
-public sealed class MainWindowViewModel : ObservableObject
+public sealed partial class MainWindowViewModel : ObservableObject
 {
     private const string FilesSection = "files";
+    private const string PhotosSection = "photos";
     private const string RecentSection = "recent";
     private const string SharedSection = "shared";
     private const string TransferSection = "transfers";
@@ -102,7 +107,17 @@ public sealed class MainWindowViewModel : ObservableObject
         IOneDriveClient client,
         IUserDialogService dialogs,
         IFilePreviewService preview,
-        IPreviewCacheService previewCache)
+        IPreviewCacheService previewCache,
+        PhotoLibraryStore photoStore,
+        IOneDrivePhotoSource photoSource,
+        IPhotoThumbnailService photoThumbnails,
+        IPhotoViewerService photoViewer,
+        INetworkMonitor? networkMonitor = null,
+        IIdleStateProvider? idleProvider = null,
+        SyncHistoryStore? syncHistory = null,
+        SyncBackupStore? syncBackups = null,
+        ArchiveService? archiveService = null,
+        ISyncStateSink? syncStateSink = null)
     {
         _settingsStore = settingsStore;
         _auth = auth;
@@ -112,9 +127,12 @@ public sealed class MainWindowViewModel : ObservableObject
         _previewCache = previewCache;
         _folderDownloader = new FolderDownloadService(client);
         _storageUsage = new StorageUsageService(client);
-        _folderSync = new FolderSyncService(client);
+        _folderSync = new FolderSyncService(client, syncHistory, syncBackups, syncStateSink);
+        InitializeFeatureServices(client, networkMonitor, idleProvider, syncHistory, syncBackups, archiveService);
         _island = new IslandTransferNotifier(() => _settings);
         _island.DeliveryFailed = OnIslandDeliveryFailed;
+        PhotoLibrary = new PhotoLibraryViewModel(photoStore, photoSource, photoThumbnails, photoViewer, dialogs);
+        PhotoLibrary.AuthenticationRequired += OnPhotoAuthenticationRequired;
 
         Login = new LoginViewModel(auth);
         Login.SignedIn += OnLoginSignedIn;
@@ -133,6 +151,7 @@ public sealed class MainWindowViewModel : ObservableObject
         NavItems =
         [
             new NavItemViewModel(FilesSection, "我的文件", IconoirIcons.FolderOpen),
+            new NavItemViewModel(PhotosSection, "照片", IconoirIcons.Eye),
             new NavItemViewModel(RecycleSection, "回收站", IconoirIcons.Trash),
             new NavItemViewModel(SyncSection, "同步空间", IconoirIcons.Swap),
             new NavItemViewModel(TransferSection, "传输任务", IconoirIcons.Time),
@@ -209,6 +228,7 @@ public sealed class MainWindowViewModel : ObservableObject
     }
 
     public LoginViewModel Login { get; }
+    public PhotoLibraryViewModel PhotoLibrary { get; }
     public AsyncRelayCommand LogoutCommand { get; }
     public AsyncRelayCommand RefreshCommand { get; }
     public AsyncRelayCommand UploadCommand { get; }
@@ -309,6 +329,7 @@ public sealed class MainWindowViewModel : ObservableObject
             if (SetProperty(ref _isSignedIn, value))
             {
                 OnPropertyChanged(nameof(IsSignedOut));
+                OnPropertyChanged(nameof(IsGlobalSearchVisible));
             }
         }
     }
@@ -487,6 +508,8 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public bool IsEmpty => !IsBusy && Items.Count == 0;
     public bool IsFilesView => _currentSectionKey is FilesSection or RecycleSection or SearchSection;
+    public bool IsPhotosView => _currentSectionKey == PhotosSection;
+    public bool IsGlobalSearchVisible => IsSignedIn && !IsPhotosView;
     public bool IsMyFilesView => _currentSectionKey == FilesSection;
     public bool IsRecycleView => _currentSectionKey == RecycleSection;
     public bool IsSearchResults => _isSearchResults;
@@ -645,11 +668,13 @@ public async Task InitializeAsync()
                 _settings.PreloadFolderCount = 64;
             }
 
+            await PhotoLibrary.InitializeAsync(_settings, SaveSettingsAsync);
             IsDarkTheme = ResolveDarkTheme(_settings.Theme);
             IsGridView = string.Equals(_settings.ViewMode, "grid", StringComparison.OrdinalIgnoreCase);
             _client.BandwidthLimitKBps = Math.Max(0, _settings.BandwidthLimitKBps);
             LoadSyncFolders();
             LoadOfflineFiles();
+            InitializeFeatureState();
             RecentSearches.Clear();
             foreach (var value in _settings.SearchHistory.Take(12))
             {
@@ -676,7 +701,7 @@ public async Task InitializeAsync()
                 // section (storage analysis, sync folders) continues in place.
                 IsInitializing = false;
                 await SelectSectionAsync(
-                    _settings.LastSection is TransferSection or StorageSection or RecycleSection or SyncSection
+                    _settings.LastSection is TransferSection or StorageSection or RecycleSection or SyncSection or PhotosSection
                         ? _settings.LastSection
                         : FilesSection);
                 await FlushStartupUploadsAsync();
@@ -713,7 +738,11 @@ public async Task InitializeAsync()
         _disposed = true;
         _syncTimer?.Dispose();
         _syncTimer = null;
+        _networkMonitor.Changed -= OnNetworkMonitorChanged;
+        _networkGate.Dispose();
+        _networkMonitor.Dispose();
         _island.Dispose();
+        PhotoLibrary.Dispose();
         if (_preview is IDisposable disposablePreview)
         {
             disposablePreview.Dispose();
@@ -857,6 +886,11 @@ public async Task InitializeAsync()
         string remotePath)
     {
         transfer.ResetForRetry();
+        if (!await EnsureTransferNetworkAsync(transfer))
+        {
+            return;
+        }
+
         var attempts = Math.Clamp(_settings.AutoRetryCount, 0, 5) + 1;
         Exception? lastError = null;
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -870,7 +904,7 @@ public async Task InitializeAsync()
                     transfer.PauseController);
                 transfer.Progress = 100;
                 transfer.IsFailed = false;
-                transfer.Status = "上传完成";
+                transfer.Status = "上传完成" + transfer.VerificationSuffix;
                 StatusText = $"已上传 {entry.Name}";
                 NotifyTransferCompleted(transfer, LocalSizeOf(entry.LocalPath));
                 return;
@@ -890,6 +924,7 @@ public async Task InitializeAsync()
 
         transfer.IsFailed = true;
         transfer.Status = "上传失败";
+        RecordNotification("failure", "上传失败", entry.Name + (lastError is null ? string.Empty : " · " + lastError.Message));
         if (lastError is not null)
         {
             SetError(UserFacingError.From(lastError));
@@ -993,7 +1028,7 @@ public async Task InitializeAsync()
     private sealed record UploadEntry(string LocalPath, string RemotePath, string Name);
     public async Task SelectSectionAsync(string? key)
     {
-        var normalized = key is TransferSection or StorageSection or RecycleSection or SyncSection
+        var normalized = key is TransferSection or StorageSection or RecycleSection or SyncSection or PhotosSection
             ? key
             : FilesSection;
         if (!IsSignedIn)
@@ -1010,6 +1045,7 @@ public async Task InitializeAsync()
             TransferSection => "传输任务",
             StorageSection => "存储空间",
             SyncSection => "同步空间",
+            PhotosSection => "照片",
             _ => "我的文件"
         };
         SearchText = string.Empty;
@@ -1037,6 +1073,13 @@ public async Task InitializeAsync()
         if (normalized == SyncSection)
         {
             StatusText = "同步空间";
+            return;
+        }
+
+        if (normalized == PhotosSection)
+        {
+            StatusText = "照片";
+            await PhotoLibrary.ActivateAsync();
             return;
         }
 
@@ -1134,9 +1177,12 @@ public async Task InitializeAsync()
     {
         try
         {
+            ResetAccountScopedUi();
             IsSignedIn = true;
             StatusText = "已登录，正在加载 OneDrive…";
             await LoadDriveAsync();
+            await _auth.UpdateActiveAccountAsync(AccountName);
+            RebuildAccounts();
             await SelectSectionAsync(FilesSection);
             await FlushStartupUploadsAsync();
             StatusText = "准备就绪";
@@ -1147,6 +1193,18 @@ public async Task InitializeAsync()
             SetError(UserFacingError.From(ex));
             StatusText = "已登录，但加载文件失败";
         }
+    }
+
+    private async void OnPhotoAuthenticationRequired(object? sender, Exception exception)
+    {
+        if (!IsSignedIn)
+        {
+            return;
+        }
+
+        IsSignedIn = false;
+        StatusText = "OneDrive 登录已失效";
+        await Login.ShowSessionExpiredAsync(UserFacingError.From(exception));
     }
 
     private async Task LogoutAsync()
@@ -1170,6 +1228,7 @@ public async Task InitializeAsync()
         string? cleanupError = null;
         try
         {
+            PhotoLibrary.CancelScan();
             try
             {
                 await _auth.SignOutAsync();
@@ -1183,18 +1242,30 @@ public async Task InitializeAsync()
             }
 
             IsSignedIn = false;
-            _allItems.Clear();
-            Items.Clear();
-            Breadcrumbs.Clear();
-            SelectedItem = null;
+            ResetAccountScopedUi();
             AccountName = "OneDrive";
             QuotaUsed = 0;
             QuotaTotal = 0;
-            CurrentFolderPath = string.Empty;
-            StatusText = "已退出登录";
-            OnPropertyChanged(nameof(IsEmpty));
-            OnPropertyChanged(nameof(HasItems));
-            await Login.InitializeAsync(forceRefresh: true);
+            RebuildAccounts();
+            if (_auth.IsSignedIn)
+            {
+                // 其他已保存账号成为当前账号：保持登录状态并直接切换过去。
+                StatusText = "已退出原账号，正在切换到下一个账号…";
+                IsSignedIn = true;
+                await LoadDriveAsync();
+                await _auth.UpdateActiveAccountAsync(AccountName);
+                RebuildAccounts();
+                await SelectSectionAsync(FilesSection);
+                StatusText = $"已退出原账号并切换到 {AccountName}";
+            }
+            else
+            {
+                StatusText = "已退出登录";
+                OnPropertyChanged(nameof(IsEmpty));
+                OnPropertyChanged(nameof(HasItems));
+                await Login.InitializeAsync(forceRefresh: true);
+            }
+
             if (cleanupError is not null)
             {
                 SetError(cleanupError);
@@ -1214,6 +1285,12 @@ public async Task InitializeAsync()
     {
         if (!IsSignedIn || _currentSectionKey is TransferSection or SyncSection)
         {
+            return;
+        }
+
+        if (_currentSectionKey == PhotosSection)
+        {
+            await PhotoLibrary.ScanAsync();
             return;
         }
 
@@ -1624,7 +1701,7 @@ public async Task InitializeAsync()
     }
     private async Task OpenSettingsAsync()
     {
-        await _dialogs.ShowSettingsAsync(_previewCache, _settings, AppVersion, ApplySettingsAsync);
+        await _dialogs.ShowSettingsAsync(_previewCache, _settings, AppVersion, ApplySettingsAsync, PhotoLibrary);
     }
 
     private async Task ApplySettingsAsync()
@@ -1634,8 +1711,10 @@ public async Task InitializeAsync()
         ApplyTheme();
         _client.BandwidthLimitKBps = Math.Max(0, _settings.BandwidthLimitKBps);
         OnPropertyChanged(nameof(CloseToTray));
+        NotifySettingsApplied();
         ClearFolderCache();
         await SaveSettingsAsync();
+        await PhotoLibrary.RefreshAfterExternalSettingsAsync();
         StatusText = "设置已自动保存并生效";
     }
     private async Task PreviewItemAsync(DriveItemViewModel? item)
@@ -1728,6 +1807,11 @@ public async Task InitializeAsync()
         TransferItemViewModel transfer)
     {
         transfer.ResetForRetry();
+        if (!await EnsureTransferNetworkAsync(transfer))
+        {
+            return;
+        }
+
         var attempts = Math.Clamp(_settings.AutoRetryCount, 0, 5) + 1;
         Exception? lastError = null;
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -1770,6 +1854,7 @@ public async Task InitializeAsync()
 
         transfer.IsFailed = true;
         transfer.Status = "文件夹下载失败";
+        RecordNotification("failure", "文件夹下载失败", item.Name + (lastError is null ? string.Empty : " · " + lastError.Message));
         if (lastError is not null)
         {
             SetError(UserFacingError.From(lastError));
@@ -1816,6 +1901,11 @@ public async Task InitializeAsync()
         TransferItemViewModel transfer)
     {
         transfer.ResetForRetry();
+        if (!await EnsureTransferNetworkAsync(transfer))
+        {
+            return;
+        }
+
         var attempts = Math.Clamp(_settings.AutoRetryCount, 0, 5) + 1;
         Exception? lastError = null;
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -1829,7 +1919,7 @@ public async Task InitializeAsync()
                     transfer.PauseController);
                 transfer.Progress = 100;
                 transfer.IsFailed = false;
-                transfer.Status = "下载完成";
+                transfer.Status = "下载完成" + transfer.VerificationSuffix;
                 StatusText = $"已下载 {item.Name}";
                 NotifyTransferCompleted(transfer, item.Effective.Size);
                 return;
@@ -1849,6 +1939,7 @@ public async Task InitializeAsync()
 
         transfer.IsFailed = true;
         transfer.Status = "下载失败";
+        RecordNotification("failure", "下载失败", item.Name + (lastError is null ? string.Empty : " · " + lastError.Message));
         if (lastError is not null)
         {
             SetError(UserFacingError.From(lastError));
@@ -2219,7 +2310,7 @@ public async Task InitializeAsync()
             return;
         }
 
-        await _dialogs.ShowSharingAsync(_client, item.Id, item.Name);
+        await _dialogs.ShowSharingAsync(_client, item.Id, item.Name, link => RecordShareLink(item, link));
     }
 
     private async Task OpenLocalAsync()
@@ -2490,6 +2581,11 @@ public async Task InitializeAsync()
         TransferItemViewModel transfer)
     {
         transfer.ResetForRetry();
+        if (!await EnsureTransferNetworkAsync(transfer))
+        {
+            return;
+        }
+
         var attempts = Math.Clamp(_settings.AutoRetryCount, 0, 5) + 1;
         Exception? lastError = null;
         for (var attempt = 0; attempt < attempts; attempt++)
@@ -2503,7 +2599,7 @@ public async Task InitializeAsync()
                     transfer.PauseController);
                 transfer.Progress = 100;
                 transfer.IsFailed = false;
-                transfer.Status = "离线副本已更新";
+                transfer.Status = "离线副本已更新" + transfer.VerificationSuffix;
                 NotifyTransferCompleted(transfer, LocalSizeOf(localPath));
                 return;
             }
@@ -2522,6 +2618,7 @@ public async Task InitializeAsync()
 
         transfer.IsFailed = true;
         transfer.Status = "离线下载失败";
+        RecordNotification("failure", "离线文件下载失败", name + (lastError is null ? string.Empty : " · " + lastError.Message));
         if (lastError is not null)
         {
             SetError(UserFacingError.From(lastError));
@@ -2658,6 +2755,12 @@ public async Task InitializeAsync()
             return;
         }
 
+        if (!CanSyncByNetwork(out var networkReason))
+        {
+            SyncStatus = networkReason;
+            return;
+        }
+
         await SyncManyAsync(due);
     }
 
@@ -2748,10 +2851,18 @@ public async Task InitializeAsync()
             return;
         }
 
+        if (!CanSyncByNetwork(out var networkReason))
+        {
+            SyncStatus = networkReason;
+            StatusText = networkReason;
+            return;
+        }
+
         IsSyncRunning = true;
         var uploaded = 0;
         var downloaded = 0;
         var skipped = 0;
+        var conflicts = 0;
         try
         {
             foreach (var folder in folders)
@@ -2770,13 +2881,21 @@ public async Task InitializeAsync()
                 uploaded += result.Uploaded;
                 downloaded += result.Downloaded;
                 skipped += result.Skipped;
+                conflicts += result.Conflicts;
                 folder.Model.LastSync = result.CompletedAt;
                 folder.Model.LastStatus = $"完成 · 上传 {result.Uploaded}，下载 {result.Downloaded}，跳过 {result.Skipped}，冲突 {result.Conflicts}";
                 folder.Update(folder.Model);
+                if (result.Conflicts > 0)
+                {
+                    RecordNotification("conflict", "同步发现冲突副本", $"{folder.Model.LocalPath} · {result.Conflicts} 个文件保留了两份");
+                }
+
                 await SaveSettingsAsync();
             }
 
             SyncStatus = $"同步完成 · {DateTime.Now:HH:mm}";
+            PruneSyncHistory();
+            RecordNotification("completed", "同步完成", $"上传 {uploaded} · 下载 {downloaded} · 跳过 {skipped} · 冲突 {conflicts}");
             if (!_island.TryReport(new IslandNotice(
                     IslandNoticeKind.Sync,
                     SyncSubject(folders),
@@ -2817,6 +2936,7 @@ public async Task InitializeAsync()
                           ?? "OneDrive";
             QuotaUsed = drive.Quota?.Used ?? 0;
             QuotaTotal = drive.Quota?.Total ?? 0;
+            await PhotoLibrary.SetDriveIdAsync(drive.Id);
         }
         catch (Exception ex)
         {
@@ -3308,19 +3428,30 @@ public async Task InitializeAsync()
     private void ApplyFilter()
     {
         var query = SearchText.Trim();
-        var filtered = string.IsNullOrEmpty(query)
+        IEnumerable<DriveItemViewModel> filtered = string.IsNullOrEmpty(query)
             ? _allItems
             : _allItems
-                .Where(item => item.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+                .Where(item => item.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+        if (_isSearchResults)
+        {
+            var advanced = CurrentSearchFilter;
+            if (!advanced.IsDefault)
+            {
+                var now = DateTimeOffset.Now;
+                filtered = filtered.Where(item => advanced.Matches(item.Effective, now));
+            }
+        }
+
+        var visible = filtered.ToList();
 
         Items.Clear();
-        foreach (var item in filtered)
+        foreach (var item in visible)
         {
             Items.Add(item);
         }
 
-        if (SelectedItem is not null && !filtered.Contains(SelectedItem))
+        if (SelectedItem is not null && !visible.Contains(SelectedItem))
         {
             SelectedItem = null;
         }
@@ -3396,7 +3527,7 @@ public async Task InitializeAsync()
     }
 
     /// <summary>
-    /// 选中一张图片就先把它（以及前后各一张）的第一个分块抓到本地缓存。
+    /// 选中一张图片就把它（以及前后各一张）的完整数据分块抓到本地缓存。
     /// 双击/回车打开预览时，查看器的 Range 请求直接命中磁盘；连续用方向键换选项时，
     /// 上一次预取会被取消，不会堆积请求。
     /// </summary>
@@ -3481,7 +3612,10 @@ public async Task InitializeAsync()
 
     private void NotifyViewStateChanged()
     {
+        SyncActiveTabState();
         OnPropertyChanged(nameof(IsFilesView));
+        OnPropertyChanged(nameof(IsPhotosView));
+        OnPropertyChanged(nameof(IsGlobalSearchVisible));
         OnPropertyChanged(nameof(IsMyFilesView));
         OnPropertyChanged(nameof(IsRecycleView));
         OnPropertyChanged(nameof(IsSearchResults));
@@ -3627,6 +3761,10 @@ public async Task InitializeAsync()
         int fileCount = 1)
     {
         var isUpload = transfer.IsUpload;
+        RecordNotification(
+            "completed",
+            $"{transfer.DirectionText}完成",
+            transfer.FileName + (string.IsNullOrWhiteSpace(detail) ? string.Empty : " · " + detail));
         // For a folder download Destination is the new folder itself; for a file it is the file.
         var downloadParent = isUpload ? null : LocalFolderOf(transfer.Destination);
         var openFolder = isUpload
@@ -3760,6 +3898,7 @@ public async Task InitializeAsync()
 
     private void NotifyTransferState()
     {
+        RaiseTransferProgressProperties();
         OnPropertyChanged(nameof(HasTransfers));
         OnPropertyChanged(nameof(HasNoTransfers));
         OnPropertyChanged(nameof(HasDownloads));

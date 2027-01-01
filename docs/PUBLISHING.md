@@ -1,10 +1,12 @@
 # 发布说明
 
+> **当前正式版本：1.0.8（2027-01-01 已发布到 GitHub Releases 标签 `v1.0.8`，全平台资产）。** GitHub Release 资产：`BetterOneDrive-1.0.8-windows-x64.exe`（52.82 MB，SHA-256 `7F6A6A04185EB377D67667831AFF0B34874919E14E467A5650451D39B3A312A2`）、`BetterOneDrive-1.0.8-android-universal.apk`（25.02 MB，SHA-256 `4ED1CB46E578A8D041561D0473B640037A00EE15D49FA19EE6AB7B048639F081`）、`BetterOneDrive-1.0.8-macos-arm64.zip`（42.7 MB，SHA-256 `B2EC510CD85E7D6CF87BF2421A2AF10346B69CB46251887683EDE6B0D3D4CED7`）、`BetterOneDrive-1.0.8-macos-x64.zip`（44.3 MB，SHA-256 `97D1C8BE413E32ED30B15E6D1E2CB3F8A9953A14947061E2175AE35DAEDE1940`）。本地 `releases/1.0.8/` 按最小产物规则只保留 Windows x64 单文件、`THIRD-PARTY-NOTICES.md` 与 `licenses/`。发布时 Core 单元测试 146/146 通过，Release 构建 0 警告 0 错误。可选的资源管理器云状态图标扩展 `src/BetterOneDrive.ShellOverlay` 单独构建，不随主单文件发布；通过 `scripts/Register-ShellOverlay.ps1` 按需注册（管理员、需重启 / 重新登录 Explorer），本机未执行注册。`1.0.8beta13`、`1.0.8beta10` 等历史目录保持不变；下文的发布命令与产物记录仍以已打包的 beta10 为示例。
+
 ## 1. 版本
 
 ```text
-版本：1.0.7
-阶段：正式版
+版本：1.0.8beta10
+阶段：本地 Beta（不上传远端）
 平台：Windows x64
 类型：单文件、自包含
 ```
@@ -12,8 +14,8 @@
 ## 2. 发布目录
 
 ```text
-releases/1.0.7/
-├─ BetterOneDrive-1.0.7-windows-x64.exe
+releases/1.0.8beta10/
+├─ BetterOneDrive-1.0.8beta10-windows-x64-singlefile.exe
 ├─ THIRD-PARTY-NOTICES.md
 └─ licenses/
 ```
@@ -24,21 +26,24 @@ releases/1.0.7/
 
 ```powershell
 dotnet build BetterOneDrive.sln -c Release
-dotnet test tests\BetterOneDrive.Core.Tests\BetterOneDrive.Core.Tests.csproj -c Release --no-build
+dotnet test BetterOneDrive.sln -c Release --no-build
 ```
 
 要求：
 
 - Release 构建 0 错误。
-- Core 单元测试 71/71 通过（含液态玻璃基准哈希 `09268A4D…53B7FB`）。
+- Core 单元测试 96/96 通过（含液态玻璃基准哈希 `09268A4D…53B7FB`、照片库测试、归一化视口中心缩放 / 平移的 8 项回归测试、玻璃激活策略 3 项测试）。
 - XAML 编译通过。
 - 原生文件列表在已登录会话下可加载。
 - 上传、下载、新建文件夹、重命名、删除接口路径与客户端单元测试通过。
-- 缓存式预览：图片查看器、PDF Range 缓存、音频 Range 缓存实际窗口验证通过。
+- 图片预览：统一 `ImageViewerWindow` 灯箱查看器，照片库与文件管理器共用，不创建 WebView2；全幅中性舞台、悬浮圆角操作栏 / 缩放条 / 可切换信息面板；指针锚定滚轮缩放、拖动边界约束、双击缩放、百分比标签、方向键切换与失败重试；缩放后出现覆盖式水平 / 垂直滚动条并支持快速拖动惯性，滚动条可直接到达图片任意边缘；旧 `NativeImagePreviewWindow`、`PhotoLibraryViewerWindow` 已移除。
+- 非图片媒体：原生 STA + 顶层 Win32 窗口承载 WebView2；profile 位于本次会话目录，实际窗口加载与关闭路径保留。
 - 关闭应用后预览缓存自动清理；设置中“清理预览缓存”实际验证通过。
-- 图片/视频查看器支持缩放、拖动和适应窗口。
+- 图片/视频查看器支持缩放、拖动和适应窗口；照片查看器与文件图片预览的滚轮缩放以鼠标指针为锚点，并在带留白或横向铺满的图像区域中保持锚点图像位置不变。
 - 传输任务显示在左侧导航栏。
 - 令牌过期时能刷新一次；失败时提示重新登录。
+- 照片库：图片识别（MIME 优先、扩展名兜底、视频拒绝）、时间来源回退、按 item id 去重、folder cTag / item eTag 未变跳过、取消后续扫、受控并发（最多 3 路）、旧队列 schema 迁移续扫、429 Retry-After、删除条目失效标记与清理、收藏 / 相簿重开持久化测试通过；本地索引 / 缩略图路径不包含账号或发布内容。
+- 照片界面：设置窗口「照片」页可用；照片页采用无厚边框的圆角方形照片流、月份标题与独立「视图」菜单（小 / 中 / 大、最新 / 最早）；本地 ViewModel 冒烟验证自动扫描、搜索、排序、缩略图大小保存、Ctrl / Shift 选择、批量收藏、查看器返回保留筛选、错误状态不冒充空库。
 
 真实 Microsoft 账户登录验证只能由用户本人完成，自动化测试不得尝试获取用户密码。
 
@@ -46,7 +51,7 @@ dotnet test tests\BetterOneDrive.Core.Tests\BetterOneDrive.Core.Tests.csproj -c 
 
 ```powershell
 $env:TEMP\BetterOneDrive-build
-$env:TEMP\BetterOneDrive-publish\1.0.7
+$env:TEMP\BetterOneDrive-publish\1.0.8beta10
 ```
 
 构建临时目录与发布目录分离；发布完成后清理临时目录。
@@ -62,24 +67,24 @@ dotnet publish src\BetterOneDrive.Desktop\BetterOneDrive.Desktop.csproj `
   -p:PublishTrimmed=false `
   -p:DebugType=embedded `
   -p:PublishDocumentationFiles=false `
-  -o "$env:TEMP\BetterOneDrive-publish\1.0.7"
+  -o "$env:TEMP\BetterOneDrive-publish\1.0.8beta10"
 ```
 
 ## 6. 复制发布产物
 
 ```powershell
-New-Item -ItemType Directory -Path releases\1.0.7 -Force
+New-Item -ItemType Directory -Path releases\1.0.8beta10 -Force
 Copy-Item `
-  "$env:TEMP\BetterOneDrive-publish\1.0.7\BetterOneDrive.Desktop.exe" `
-  "releases\1.0.7\BetterOneDrive-1.0.7-windows-x64.exe" `
+  "$env:TEMP\BetterOneDrive-publish\1.0.8beta10\BetterOneDrive.Desktop.exe" `
+  "releases\1.0.8beta10\BetterOneDrive-1.0.8beta10-windows-x64-singlefile.exe" `
   -Force
-Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.7 -Force
-Copy-Item licenses releases\1.0.7 -Recurse -Force
+Copy-Item THIRD-PARTY-NOTICES.md releases\1.0.8beta10 -Force
+Copy-Item licenses releases\1.0.8beta10 -Recurse -Force
 ```
 
 ## 7. 发布清单核对
 
-- [ ] 目录名为 `releases/1.0.7/`。
+- [ ] 目录名为 `releases/1.0.8beta10/`。
 - [ ] EXE 名称包含项目名、版本、平台和类型。
 - [ ] 没有 `session.web`、`session.cookies`、`WebView2/`、`*.log`、预览缓存。
 - [ ] 没有 `obj/`、`bin/`、源码或测试文件。
@@ -91,8 +96,141 @@ Copy-Item licenses releases\1.0.7 -Recurse -Force
 
 ```powershell
 Get-FileHash `
-  releases/1.0.7/BetterOneDrive-1.0.7-windows-x64.exe `
+  releases/1.0.8beta10/BetterOneDrive-1.0.8beta10-windows-x64-singlefile.exe `
   -Algorithm SHA256
+```
+
+### 1.0.8beta10（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta10/BetterOneDrive-1.0.8beta10-windows-x64-singlefile.exe
+大小：47,162,980 字节（约 44.98 MiB）
+SHA256：C180B86824BF9774C0A01C9AC42E5862A9ACD09B1C0C6FE38B93CB863982AE65
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta10
+验证：Release 构建 0 错误、0 警告；完整测试 96/96 通过；
+      液态玻璃开关重构通过；publish 成功（存在既有 IL3000 警告：WebViewAuthBroker 使用 Assembly.Location，与历史版本一致）；
+      发布目录核对：仅 EXE、THIRD-PARTY-NOTICES.md 与 licenses/（18 份），
+      无日志 / 数据库 / 配置 / 账号 / 缓存 / ZIP / PDB / 构建中间产物
+未验证：真实窗口内反复勾选液态玻璃与后台合成时序、真实 Microsoft 账户窗口手测需用户本机复核；
+      本轮未 Commit / Push / 上传 Release
+```
+
+### 1.0.8beta9（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta9/BetterOneDrive-1.0.8beta9-windows-x64-singlefile.exe
+大小：47,162,393 字节（约 44.98 MiB）
+SHA256：D3336788937010AAE06138B26D60D07F3DB0FEE78790D096DC8D8917733C3E14
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta9
+验证：Release 构建 0 错误、0 警告；完整测试 93/93 通过；
+      Liquid Glass 自然融合重构 Release 编译通过；官网四档视口无溢出；
+      publish 成功（存在既有 IL3000 警告：WebViewAuthBroker 使用 Assembly.Location，与历史版本一致）；
+      发布目录核对：仅 EXE、THIRD-PARTY-NOTICES.md 与 licenses/（18 份），
+      无日志 / 数据库 / 配置 / 账号 / 缓存 / ZIP / PDB / 构建中间产物
+未验证：真实桌面四背景下的玻璃观感、真实 Microsoft 账户窗口手测需用户本机复核；
+      本轮未 Commit / Push / 上传 Release
+```
+
+### 1.0.8beta6（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta6/BetterOneDrive-1.0.8beta6-windows-x64-singlefile.exe
+大小：47,160,905 字节（约 44.98 MiB）
+SHA256：0F0765EFF288D32DE128122582A1BDB8D5E08E08CA723CE3A938B6DD347EE1E3
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta6
+验证：Release 构建 0 错误、0 警告；完整测试 88/88 通过（Core 71 项 + 照片 / 兼容 / 缩放新增 17 项）；
+      滚动偏移测试覆盖带留白与铺满宽度舞台：offset=0 时左边缘贴齐视口、最大 offset 时右边缘贴齐；
+      ImageViewerWindow 接入缩放后覆盖的水平 / 垂直滚动条与拖动惯性；
+      发布目录核对：仅 EXE、THIRD-PARTY-NOTICES.md 与 licenses/
+未验证：真实窗口下滚动条拖动手感、惯性衰减与浅深主题观感需用户在本机用 beta6 复核；
+      本轮未 Commit / Push / 上传 Release
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行
+```
+
+### 1.0.8beta5（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta5/BetterOneDrive-1.0.8beta5-windows-x64-singlefile.exe
+大小：47,156,381 字节（约 44.97 MiB）
+SHA256：76F17F866F242D6C8A23FE15CFBC6DA459F4C9D03B102544D6F365054E87C51E
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta5
+验证：Release 构建 0 错误、0 警告；完整测试 87/87 通过（Core 71 项 + 照片 / 兼容 / 缩放新增 16 项）；
+      两种舞台形态的 PhotoZoomModel 锚点测试通过（带留白与横向铺满），并覆盖平移边界与缩回适应；
+      统一 ImageViewerWindow 接管照片库与文件管理器图片预览，旧 NativeImagePreviewWindow /
+      PhotoLibraryViewerWindow 已移除；XAML 编译通过；
+      发布目录核对：仅 EXE、THIRD-PARTY-NOTICES.md 与 licenses/
+未验证：真实 Microsoft 账户下的 beta5 可见窗口鼠标手感、全幅舞台 / 悬浮圆角控件 / 信息面板
+      与浅深主题观感需用户在本机复核；本轮未 Commit / Push / 上传 Release
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行
+```
+
+### 1.0.8beta4（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta4/BetterOneDrive-1.0.8beta4-windows-x64-singlefile.exe
+大小：47,155,690 字节（约 44.97 MiB）
+SHA256：2DDEC6BF68D873E8A32B5069CB32C76D73DD46E4E101835CF2D7FFD62895A87A
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta4
+验证：Release 构建 0 错误、0 警告；完整测试 86/86 通过（Core 71 项 + 照片 / 兼容 / 缩放新增 15 项）；
+      新增 PhotoZoomModel 测试：带留白图像在 (650,500) 以 2 倍放大后锚点像素仍映射到 (650,500)，
+      并验证拖动边界约束与缩回适应窗口；XAML 编译通过；
+      发布目录核对：仅 EXE、THIRD-PARTY-NOTICES.md 与 licenses/
+未验证：真实 Microsoft 账户下的 beta4 可见窗口手测（新照片流、视图菜单、鼠标滚轮手感、浅/深主题）
+      需用户在本机复核；本轮未 Commit / Push / 上传 Release
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行
+```
+
+### 1.0.8beta3（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta3/BetterOneDrive-1.0.8beta3-windows-x64-singlefile.exe
+大小：47,153,753 字节（约 44.97 MiB）
+SHA256：314DA08B664536BE7E50884955A28F09AAB885AB66B498C8DD66F4A7D471CA75
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta3
+验证：Release 构建 0 错误、0 警告；完整测试 85/85 通过（Core 71 项 + 照片/兼容/分页新增 14 项）；
+      进程内 ViewModel 冒烟通过：自动扫描、搜索、排序、缩略图大小保存、Ctrl/Shift 选择、
+      批量收藏、查看器返回保留筛选、错误状态不冒充空库；
+      发布目录核对：仅 EXE、THIRD-PARTY-NOTICES.md 与 licenses/（含 SQLite / SQLitePCLRaw 许可证）
+未验证：真实 Microsoft 账户的可见窗口手测（桌面控制授权超时，未启动单文件产物）；
+      真实账号下的扫描、查看器、浅/深主题视觉与现有上传下载回归需由用户本机复核
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行；
+      本轮未 Commit / Push / 上传 Release
+```
+
+### 1.0.8beta2（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta2/BetterOneDrive-1.0.8beta2-windows-x64-singlefile.exe
+大小：45,994,447 字节（约 43.86 MiB）
+SHA256：3F1605F39D71D7EF4AD69B4A5BAEE01284C96CC14CC5CD098CD5FA043F6CB8F4
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta2
+验证：Release 构建 0 错误、0 警告；Core 单元测试 71/71 通过；图片预览端到端冒烟通过：
+      预取 6,411,898 字节（1600×1000 多分块大图 + 两张小图，共 4 次 Range 请求）；
+      打开大图、下一张小图（320×180）、下一张（480×240）、再上一张（320×180），网络请求数保持 4 次不变；
+      缩放与适应窗口状态、主窗口模态禁用/恢复、日志无 WebView2 初始化、无错误；原生 WebView2 Profile 已改为会话目录
+未验证：真实 Microsoft 账户下的手工界面点击（用户正在运行 1.0.8beta1，未结束其进程；冒烟用模拟 OneDrive Range 源和实际 Avalonia/图片解码栈）
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行
+```
+
+### 1.0.8beta1（本地 Beta，不上传远端）
+
+```text
+文件：releases/1.0.8beta1/BetterOneDrive-1.0.8beta1-windows-x64-singlefile.exe
+大小：45,990,281 字节（约 43.86 MiB）
+SHA256：54D4CC72CB5FEEA7A808E073D65C3F2EBCD94FADBA02F5801A34ACEC3FDFB69F
+构建：Release / win-x64 / self-contained / single-file
+ProductVersion：1.0.8beta1
+验证：Release 构建 0 错误、0 警告；Core 单元测试 71/71 通过；图片预览由 FilePreviewService 打开原生 Win32 + 独立 STA WebView2 窗口并实际加载本地模拟的 OneDrive Range 图片；
+      页内下一张 / 上一张切换成功（媒体加载事件计数 1→2→3）；打开期间主窗口按模态禁用，关闭后恢复可用；实际截图确认图片完整绘制（640×400，主色 #146EE6）；
+      定位到旧实现子 HWND 控制器三次返回 RPC_E_DISCONNECTED 后卡死，日志与文档已同步
+说明：publish 仍会报出既有的 IL3000 警告（WebViewAuthBroker 使用 Assembly.Location），不影响运行；单文件版本未重复启动，避免与用户正在运行的 1.0.7 共享用户数据目录
 ```
 
 ### 1.0.7（正式版，已发布 GitHub Releases）
@@ -321,7 +459,8 @@ ProductVersion：1.0.5
 确认发布文件已复制后，只清理本次构建的临时目录：
 
 ```powershell
-Remove-Item "$env:TEMP\BetterOneDrive-publish\1.0.6" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:TEMP\BetterOneDrive-publish\1.0.8beta10" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "obj\test-temp" -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
@@ -335,7 +474,7 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 
 - Beta / 迭代版本：**不上传远端**。
 - 正式版本：才上传完整的多平台、多类型资产。
-- 当前 1.0.6 正式版发布到 GitHub Releases。
+- 最近已打包的 1.0.8beta10（以及更早的 1.0.8beta9、1.0.8beta6 等历史 Beta）仅保留本地，不上传远端；当前源码迭代版 1.0.8beta12 也仅保留本地；最近正式版 1.0.7 已发布到 GitHub Releases。
 - 官网部署到 Cloudflare Workers 静态站点：https://betteronedrive.JudeKwong.com/
 
 ## 11. 版本记录
@@ -374,3 +513,15 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 | 1.0.6beta6 | 2026-12-12 | Windows x64 | 原生 Win32/STA WebView2 登录宿主；浏览器 Cookie 扫描（Chrome/Edge/Brave/Chromium/Vivaldi/Opera/Firefox）；多配置 Cookie 自动复用；仅本地，不上传远端 |
 | 1.0.6beta5 | 2026-12-12 | Windows x64 | 首次引入原生 WebView2 宿主与浏览器 Cookie 扫描（单配置）；仅本地，不上传远端 |
 | 1.0.6beta4 | 2026-12-12 | Windows x64 | 修复 Avalonia 内嵌浏览器启动：等待顶级窗口可见后再创建 WebView2 控制器；子窗口宿主失败时回退到顶级窗口并按宿主矩形对齐；登录会话持续自动检测保留；仅本地，不上传远端 |
+| 1.0.8beta1 | 2026-12-26 | Windows x64 | 修复图片/媒体预览不可用：预览宿主改为独立 STA 线程 + 原生 Win32 顶层窗口 + WebView2；保留持久化预览 profile、预取与页内换图；修复页内换图后透明度不恢复；仅本地，不上传远端 |
+| 1.0.8beta2 | 2026-12-26 | Windows x64 | 图片预览脱离 WebView2：原生 Avalonia 查看器直接读取完整预加载缓存；选中即按 4 MiB 分块预取完整图片及前后邻图；PDF/音频/视频 WebView2 profile 改为会话级，避免多实例与旧进程占用；仅本地，不上传远端 |
+| 1.0.8beta3 | 2026-12-26 | Windows x64 | 新增只读 OneDrive 照片库：SQLite 本地索引 / 收藏 / 相簿、分页可续增量扫描、虚拟化月份网格、原生按需查看器与 HEIC/TIFF 最大缩略图回退；设置新增照片页；仅本地，不上传远端 |
+| 1.0.8beta4 | 2026-12-26 | Windows x64 | 照片页按 OneDrive 网页照片流风格重做：无厚边框圆角方形缩略图、月份大标题、胶囊工具栏与独立“视图”菜单；查看器圆角卡片与指针锚定滚轮缩放（同时修正文件图片预览）；仅本地，不上传远端 |
+| 1.0.8beta5 | 2026-12-27 | Windows x64 | 重写整个图片预览：照片库与文件管理器统一使用新的原生灯箱查看器；全幅中性舞台、悬浮圆角工具栏/缩放条/信息面板；指针锚定缩放、拖动边界、双击缩放、实际百分比标签与失败重试；仅本地，不上传远端 |
+| 1.0.8beta6 | 2026-12-27 | Windows x64 | 修复高倍放大后左侧/边缘不可达：参考 PhotoSwipe/ImageGlass/OpenSeadragon 等，为灯箱增加缩放后覆盖滚动条与拖动惯性；PhotoZoomModel 新增滚动偏移换算与边缘可达测试；仅本地，不上传远端 |
+| 1.0.8beta7 | 2026-12-31 | Windows x64 | 仅源码迭代，尚未打包：Apple Design 全项目视觉打磨、玻璃收回功能层、纸张内容层、深色对比度与焦点环修复、原生窗口与对话框统一、官网重设计；仅本地，不上传远端 |
+| 1.0.8beta8 | 2027-01-01 | Windows x64 | 仅源码迭代，尚未打包：重构图片缩放 / 平移为归一化视口中心模型，修复高倍放大后只能查看右侧内容；8 项缩放回归测试；仅本地，不上传远端 |
+| 1.0.8beta9 | 2027-01-01 | Windows x64 | 已本地打包（47,162,393 字节，SHA256 `D3336788937010AAE06138B26D60D07F3DB0FEE78790D096DC8D8917733C3E14`）：Liquid Glass 自然融合方案完整重构 UI；整窗 / 侧栏 / 登录 / 设置玻璃材质升级，冷调环境光与玻璃纸面，官网 CSS 分层玻璃同步重设计；仅本地，不上传远端 |
+| 1.0.8beta10 | 2027-01-01 | Windows x64 | 已本地打包（47,162,980 字节，SHA256 `C180B86824BF9774C0A01C9AC42E5862A9ACD09B1C0C6FE38B93CB863982AE65`）：重构液态玻璃开关，新增 `GlassActivationState` 分离偏好与实际启用；渲染世代修复关闭再开启不重绘、后台旧帧回写；设置页显示真实生效状态；新增 3 项激活策略测试；仅本地，不上传远端 |
+| 1.0.8beta11 | 2027-01-01 | Windows x64 | 仅源码迭代，尚未打包：设置分类重组为外观 / 通用 / 传输 / 通知 / 照片 / 缓存与离线 / 网络与更新 / 关于；30 px 渐变玻璃图标瓷片与 Palette / Bell / Image 新图标；窗口标题随分类更新；仅本地，不上传远端 |
+| 1.0.8beta12 | 2027-01-01 | Windows x64 | 仅源码迭代，尚未打包：删除图片预览的 RenderTransform 渲染路径，改用 Canvas 显式设置缩放后的图片宽高与左上角坐标；合成图片实窗 harness 逐点验证适配、2 倍、15.38 倍与滚动条两端像素；仅本地，不上传远端 |

@@ -47,9 +47,9 @@ internal sealed class VersionHistoryWindow : Window
                 }
             }, true);
         _status = new TextBlock { Text = "正在读取版本…", FontSize = 12, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap };
-        var restore = new Button { Content = "恢复所选版本", Padding = new Thickness(14, 7) };
+        var restore = new Button { Content = "恢复所选版本", Classes = { "primary" }, IsEnabled = false };
         restore.Click += async (_, _) => await RestoreAsync();
-        var refresh = new Button { Content = "刷新", Padding = new Thickness(14, 7) };
+        var refresh = new Button { Content = "刷新", Classes = { "secondary" } };
         refresh.Click += async (_, _) => await LoadAsync();
         var buttons = new StackPanel
         {
@@ -57,18 +57,21 @@ internal sealed class VersionHistoryWindow : Window
             Spacing = 8,
             Children = { restore, refresh }
         };
+        buttons.Margin = new Thickness(0, 14, 0, 10);
+        _list.SelectionChanged += (_, _) => restore.IsEnabled = _list.SelectedItem is VersionRow;
 
         var root = new Grid
         {
-            Margin = new Thickness(26),
+            Margin = new Thickness(26, 24, 26, 22),
             RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto")
         };
         var header = new StackPanel
         {
+            Spacing = 4,
             Children =
             {
-                new TextBlock { Text = "版本历史", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
-                new TextBlock { Text = itemName, FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 5, 0, 0) }
+                UiTheme.WindowTitle("版本历史"),
+                UiTheme.WindowSubtitle(itemName)
             }
         };
         root.Children.Add(header);
@@ -80,6 +83,13 @@ internal sealed class VersionHistoryWindow : Window
         root.Children.Add(_status);
         Content = root;
         Opened += async (_, _) => await LoadAsync();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape)
+            {
+                Close();
+            }
+        };
     }
 
     private async Task LoadAsync()

@@ -64,64 +64,63 @@ public sealed class GlassMaterial
     };
 
     /// <summary>
-    /// 整窗玻璃（浅色）：桌面被厚磨砂压平后仍留有色彩，边沿保留可见的透镜带与色散。
-    /// 染色比例较高，是为了让文件名的对比度不随桌面壁纸变化（黑壁纸下内区 L* 仍在 0.66 以上）。
+    /// 整窗玻璃（浅色）：自然融合预设。中心保留环境色，边沿有可见的透镜位移；
+    /// 染色略高于桌面，让深色壁纸上的导航文字仍然清楚。
     /// </summary>
     public static GlassMaterial WindowLight() => new()
     {
         Preset = "WindowLight",
-        Transparency = 0.32,
-        Blur = 0.88,
+        Transparency = 0.36,
+        Blur = 0.62,
         Refraction = 26,
         Edge = 26,
-        Dispersion = 0.22,
-        Highlight = 0.72,
+        Dispersion = 0.18,
+        Highlight = 0.68,
         Shadow = 0,
-        Tint = 0xF2F3F7,
+        Tint = 0xEAF1FB,
     };
 
-    /// <summary>整窗玻璃（深色）：同一套几何，深底染色 + 略高的边沿高光。</summary>
+    /// <summary>整窗玻璃（深色）：同一套几何，深蓝染色 + 略高的边沿高光，避免塑料白边。</summary>
     public static GlassMaterial WindowDark() => new()
     {
         Preset = "WindowDark",
-        Transparency = 0.24,
-        Blur = 0.90,
+        Transparency = 0.28,
+        Blur = 0.64,
         Refraction = 26,
         Edge = 26,
-        Dispersion = 0.24,
-        Highlight = 0.82,
+        Dispersion = 0.20,
+        Highlight = 0.72,
         Shadow = 0,
-        Tint = 0x121318,
+        Tint = 0x0F1522,
     };
 
     /// <summary>
-    /// 窗口内部浮起的玻璃片（侧边栏、内容板）：更薄的边沿、更弱的折射，
-    /// 因为它的边沿只隔着一层玻璃，不应对内部造成重复的强透镜。
+    /// 窗口内部浮起的玻璃片（侧栏、工具条、卡片）：边沿仍可读到厚度，但比整窗略收敛。
     /// </summary>
     public static GlassMaterial PaneLight() => new()
     {
         Preset = "PaneLight",
-        Transparency = 0.36,
-        Blur = 0.84,
-        Refraction = 18,
-        Edge = 20,
+        Transparency = 0.42,
+        Blur = 0.62,
+        Refraction = 24,
+        Edge = 22,
         Dispersion = 0.18,
-        Highlight = 0.68,
-        Shadow = 0.16,
-        Tint = 0xF7F8FB,
+        Highlight = 0.62,
+        Shadow = 0.14,
+        Tint = 0xF7F9FE,
     };
 
     public static GlassMaterial PaneDark() => new()
     {
         Preset = "PaneDark",
-        Transparency = 0.28,
-        Blur = 0.86,
-        Refraction = 18,
-        Edge = 20,
+        Transparency = 0.32,
+        Blur = 0.66,
+        Refraction = 24,
+        Edge = 22,
         Dispersion = 0.20,
-        Highlight = 0.74,
-        Shadow = 0.18,
-        Tint = 0x191A20,
+        Highlight = 0.66,
+        Shadow = 0.16,
+        Tint = 0x171C2A,
     };
 
     public static GlassMaterial ForPreset(string? preset) => preset?.Trim().ToLowerInvariant() switch

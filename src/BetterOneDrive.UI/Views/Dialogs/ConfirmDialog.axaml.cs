@@ -16,6 +16,7 @@ public partial class ConfirmDialog : Window
         : this()
     {
         Title = title;
+        TitleText.Text = title;
         MessageText.Text = message;
         ConfirmButton.Content = confirmText;
         ConfirmButton.Classes.Add(destructive ? "dangerSolid" : "primary");

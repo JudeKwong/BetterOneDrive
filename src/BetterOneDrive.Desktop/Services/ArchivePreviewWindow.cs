@@ -1,12 +1,12 @@
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using BetterOneDrive.Core.Archives;
 using BetterOneDrive.Core.Utilities;
 using BetterOneDrive.UI.Services;
 
@@ -62,7 +62,7 @@ internal sealed class ArchivePreviewWindow : Window, INavigationPreviewWindow
             Children =
             {
                 new TextBlock { Text = request.FileName, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = "ZIP 内容预览 · 只读列表", FontSize = 11.5, Foreground = UiTheme.Muted, Margin = new Thickness(0, 3, 0, 0) }
+                new TextBlock { Text = "压缩包内容预览 · 只读列表", FontSize = 11.5, Foreground = UiTheme.Muted, Margin = new Thickness(0, 3, 0, 0) }
             }
         });
         Grid.SetColumn(navigation, 1);
@@ -103,20 +103,20 @@ internal sealed class ArchivePreviewWindow : Window, INavigationPreviewWindow
     {
         try
         {
-            using var archive = ZipFile.OpenRead(_archivePath);
-            foreach (var entry in archive.Entries.OrderBy(entry => entry.FullName, StringComparer.OrdinalIgnoreCase))
+            var entries = new ArchiveService().ListEntries(_archivePath);
+            foreach (var entry in entries.Where(entry => !entry.IsDirectory).OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase))
             {
                 _entries.Add(new ArchiveEntryRow(
-                    entry.FullName,
-                    entry.Length == 0 ? "—" : FileSizeFormatter.Format(entry.Length),
-                    entry.LastWriteTime == default ? "—" : entry.LastWriteTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm")));
+                    entry.Key,
+                    entry.Size <= 0 ? "—" : FileSizeFormatter.Format(entry.Size),
+                    entry.Modified is null ? "—" : entry.Modified.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")));
             }
 
-            _status.Text = $"共 {_entries.Count} 个项目。可直接在 OneDrive 中打开或下载后解压。";
+            _status.Text = $"共 {_entries.Count} 个文件。支持 ZIP / RAR / 7Z / TAR 等格式；在文件管理器右键压缩包选择“解压到 OneDrive”可解压并上传到云端。";
         }
         catch (Exception ex)
         {
-            _status.Text = "无法读取 ZIP：" + ex.Message;
+            _status.Text = "无法读取压缩包：" + ex.Message;
         }
     }
 

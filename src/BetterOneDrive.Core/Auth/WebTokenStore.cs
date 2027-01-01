@@ -36,6 +36,20 @@ public sealed class WebTokenStore : IWebTokenStore
         _protector = protector ?? new DpapiTokenProtector();
     }
 
+    /// <summary>Creates a store backed by an explicit session file (used for extra accounts).</summary>
+    public WebTokenStore(string filePath, ITokenProtector? protector = null)
+    {
+        var directory = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        _file = filePath;
+        _legacyCookieFile = string.Empty;
+        _protector = protector ?? new DpapiTokenProtector();
+    }
+
     public async Task<WebAuthSession?> LoadAsync(CancellationToken cancellationToken = default)
     {
         TryDeleteLegacyCookieFile();
@@ -120,6 +134,11 @@ public sealed class WebTokenStore : IWebTokenStore
 
     private void TryDeleteLegacyCookieFile()
     {
+        if (string.IsNullOrEmpty(_legacyCookieFile))
+        {
+            return;
+        }
+
         try
         {
             if (File.Exists(_legacyCookieFile))

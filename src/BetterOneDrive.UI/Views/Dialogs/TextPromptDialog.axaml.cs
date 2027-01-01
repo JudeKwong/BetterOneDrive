@@ -17,6 +17,7 @@ public partial class TextPromptDialog : Window
         : this()
     {
         Title = title;
+        TitleText.Text = title;
         MessageText.Text = message;
         InputBox.Text = initialValue;
         InputBox.Watermark = placeholder;

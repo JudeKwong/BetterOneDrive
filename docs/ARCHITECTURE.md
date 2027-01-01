@@ -1,6 +1,6 @@
 # 架构说明
 
-BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.7 使用 **浏览器 Cookie 登录 + 原生文件管理**：
+BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.8 在 1.0.7 的 **浏览器 Cookie 登录 + 原生文件管理** 之上新增只读 OneDrive 照片库（beta4 完成 OneDrive Photos 风格界面，beta5 重写统一图片灯箱查看器，beta6 加入覆盖滚动条 / 惯性，beta7 统一可访问性与官网，beta8 用归一化视口中心重构缩放 / 平移，beta9 采用自然融合 Liquid Glass 完整重构桌面与官网 UI，beta10 以独立激活策略与渲染世代重构玻璃开关，beta11 重组设置信息架构与侧栏图标，beta12 以 Canvas 显式布局重写图片预览渲染层，beta13 加入传输续传与校验、网络感知、同步历史回滚、多账号及空间 / 效率 / 快捷入口功能）：
 
 - Windows 平台壳用内嵌 Microsoft Edge WebView2 打开 **Microsoft 官方 OneDrive 登录页**。
 - 登录成功后，从官方页面读取其 `Identity.OAuth` 网页令牌及 `onedrive.live.com` Cookie。
@@ -45,10 +45,10 @@ BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结�
 
 | 项目 | 目标框架 | 职责 |
 | --- | --- | --- |
-| `BetterOneDrive.Core` | `net8.0` | 网页会话、OneDrive 文件 API、模型、DPAPI 存储 |
-| `BetterOneDrive.UI` | `net8.0` | 原生文件管理器、ViewModel、对话框与主题 |
-| `BetterOneDrive.Desktop` | `net8.0` | 桌面启动、WebView2 登录子进程与令牌刷新 |
-| `BetterOneDrive.Core.Tests` | `net8.0` | Core 单元测试（xUnit v3） |
+| `BetterOneDrive.Core` | `net8.0` | 网页会话、OneDrive 文件 API、模型、DPAPI 存储；照片规则、SQLite 索引 / 收藏 / 相簿、只读增量扫描与缩略图磁盘缓存 |
+| `BetterOneDrive.UI` | `net8.0` | 原生文件管理器、照片图库 View / ViewModel、对话框与主题 |
+| `BetterOneDrive.Desktop` | `net8.0` | 桌面启动、WebView2 登录子进程与令牌刷新、照片缩略图解码、统一图片灯箱查看器与设置窗口 |
+| `BetterOneDrive.Core.Tests` | `net8.0` | Core 单元测试（xUnit v3），含照片识别、扫描、失效清理、收藏相簿与兼容配置 |
 
 依赖方向：`Desktop → UI → Core`。
 
@@ -115,6 +115,7 @@ GET    /_api/v2.0/drive/items/{id}/content
 - **下载**：优先使用 `@content.downloadUrl`；不可用时使用 `items/{id}/content`。
 - **重试**：401 时刷新一次令牌；429/5xx 进行有限退避重试。
 - **主机校验**：访问令牌只发往允许的 Microsoft 域名；Cookie 头只发往 `onedrive.live.com` 及子域。
+- **照片只读调用**：`OneDriveWebClient.GetPhotoRootAsync()` 读取 `/drive/root`；`GetPhotoChildrenPageAsync()` 读取 `/drive/root/children`（或 `folderPath` 对应子目录）并显式返回 `@odata.nextLink`，供照片扫描器逐页提交断点。`GetThumbnailAsync()` 与现有下载 / Range 方法继续复用同一会话、令牌刷新与 `GraphException` 错误模型；照片模块没有任何写入调用。
 
 ## 5. 原生 UI
 
@@ -127,24 +128,82 @@ GET    /_api/v2.0/drive/items/{id}/content
 - 传输进度与错误展示；
 - 拖拽上传（`MainWindow.axaml.cs`）。
 
-主界面不包含 WebView2 控件。登录 WebView2 只存在于短命认证子进程中；文件预览的 WebView2 在独立预览窗口内，使用独立 Profile。
+主界面不包含 WebView2 控件。登录 WebView2 只存在于短命认证子进程中；图片预览使用原生 Avalonia 窗口，PDF/音频/视频的 WebView2 由独立 STA 线程与原生 Win32 顶层窗口承载，不再使用 Avalonia `NativeControlHost` 创建的 child HWND，避免主窗口消息循环下控制器返回 `RPC_E_DISCONNECTED`。
 
 ## 5.1 缓存式文件预览
 
 文件预览由 `IFilePreviewService` / `IPreviewCacheService` 提供，Desktop 实现为 `FilePreviewService` 与 `OneDrivePreviewServer`：
 
 - **缓存目录**：`%LOCALAPPDATA%\BetterOneDrive\PreviewCache\session-<进程>-<随机值>`。
-- **Range 缓存服务**：`OneDrivePreviewServer` 只监听 `127.0.0.1`，把 WebView2 的图片、PDF、音频、视频请求代理到 OneDrive，并按 4 MiB 对齐块缓存到本地文件。
+- **Range 缓存服务**：`OneDrivePreviewServer` 只监听 `127.0.0.1`，把图片、PDF、音频、视频调用代理到 OneDrive，并按 4 MiB 对齐块缓存到本地文件。
 - **文本 / 代码**：通过 Range 读取前 2 MiB，在原生只读文本窗口中显示。
-- **图片**：HTML5 图片查看器，支持滚轮/按钮缩放、拖动移动、适应窗口重置。
+- **图片**：`ImageViewerWindow` 统一原生 Avalonia 灯箱查看器，照片库与文件管理器共用；全幅中性不透明舞台，悬浮圆角顶部栏 / 缩放条 / 信息面板；支持指针锚定的滚轮与按钮缩放、拖动边界约束、双击缩放、缩放百分比、方向键切换与失败重试。文件管理器路径读取 `GetCompleteImageFileAsync` 返回的完整本地缓存文件（单分块图片直接复用，多分块大图拼接一次），打开过程不依赖 WebView2；旧的 `NativeImagePreviewWindow` 与 `PhotoLibraryViewerWindow` 已移除。
+- **图片预加载**：`MainWindowViewModel` 选中变化后触发 `FilePreviewService.PrefetchAsync`，把当前及前后各一张图片按 4 MiB 分块完整缓存（单张 ≤64 MiB）；查看器翻页时继续预热新的邻图；预取、拼接与 Range 服务共用每会话缓存，不重复下载。
 - **视频**：HTML5 视频查看器，带播放/进度控件，并支持滚轮/按钮缩放、拖动移动。
 - **PDF**：使用 Microsoft Edge 内置 PDF 查看器，支持页码、缩放和打印控件。
 - **音频**：独立媒体预览窗口，使用 HTML5 音频控件。
+- **原生媒体宿主**：PDF/音频/视频使用 `NativeMediaPreviewWindow`，在独立 STA 线程上注册并创建顶层 Win32 窗口，拥有自己的消息循环、WebView2 环境和控制器；关闭时释放控制器、恢复主窗口可用状态。窗口菜单提供“在 OneDrive 中打开”、上一张/下一张和关闭。
 - **Office / 压缩包等**：显示文件信息，并提供“在 OneDrive 中打开”入口；不在本版本内嵌解析。
 - **缓存清理**：软件关闭时调用 `PreviewCacheService.Dispose()` 清理当前会话缓存；左侧“设置”可手动查看和清理全部预览缓存。
 - **传输任务**：预览不创建下载任务；真正的上传/下载任务显示在左侧导航栏。
 
-预览 WebView2 使用缓存会话目录下的独立 Profile，不复用登录 Profile，也不包含账号 Cookie。
+PDF/音频/视频预览的 WebView2 使用本次会话目录下的 `WebView2` Profile（`%LOCALAPPDATA%\BetterOneDrive\PreviewCache\session-<进程>-<随机值>\WebView2`），不复用登录 Profile，也不包含账号 Cookie；每个应用实例独立，避免与其他实例或旧版本的遗留浏览器进程争用。图片预览完全不创建 WebView2。
+
+## 5.2 OneDrive 照片库（只读）
+
+照片库是主窗口侧栏的「照片」入口（位于「我的文件」之后、「回收站」之前），不是独立应用，也不替代现有文件管理。它的唯一远端来源是当前登录 OneDrive 账号自己的 `/drive/root` 文件树，第一版只读。
+
+### 分层
+
+| 层 | 主要组件 | 职责 |
+| --- | --- | --- |
+| Core | `Photos/PhotoImageRules.cs`、`PhotoItem.cs`、`PhotoLibraryStore.cs`、`PhotoLibraryScanner.cs`、`PhotoThumbnailDiskCache.cs` | 图片识别（MIME 优先、扩展名兜底、视频拒绝）、时间回退、`driveId + itemId` 主键的 SQLite 索引、收藏 / 相簿、分页与断点、增量跳过、失效标记 / 清理、429 Retry-After 退避、有界缩略图缓存；不依赖 Avalonia |
+| UI | `PhotoLibraryViewModel`、`PhotoItemViewModel`、`PhotoGridRow`、`PhotoAlbumViewModel` 与 `MainWindow.axaml` 照片页 | OneDrive Photos 风格圆角方形缩略图流与月份标题、胶囊工具栏、独立「视图」菜单（大小 / 排序）、虚拟化行网格、多选与批量操作、扫描状态与空 / 错误状态、查看器宿主接口、设置服务接口 |
+| Desktop | `PhotoThumbnailService`、`PhotoViewerService`、`ImageViewerWindow`、`ImageViewerModels`、`PhotoAlbumPickerWindow`、`SettingsWindow` 照片页 | Avalonia 位图解码、按需原图下载与临时目录、统一灯箱查看器（照片与文件预览共用）、缩略图回退提示、相簿选择与照片设置 UI |
+
+`App` 复用 `DefaultAppPaths` / `SettingsStore`，创建 `PhotoLibraryStore`（`photos/photos.db`）、`PhotoThumbnailDiskCache`（`photos/thumbs`）与 `PhotoViewerService`（`photos/viewer-tmp`），并将同一 `OneDriveWebClient` 的只读照片源接口同时交给扫描器与缩略图缓存。
+
+### 为什么用 SQLite
+
+图库可能达到上万张照片，需要按 `driveId + itemId` 去重、每页扫描断点与 `nextLink` 原子提交、eTag 变化时更新、收藏 / 相簿持久化、失效条目标记与清理，以及崩溃 / 重启后的续扫。SQLite 的事务、唯一主键、索引查询与 WAL 适合这种增量更新，比每页重写大 JSON 更可靠；索引仅保留在本机 `%LOCALAPPDATA%\BetterOneDrive\photos\photos.db`，不写入任何 OneDrive 位置。
+
+### 扫描与增量
+
+- 扫描器只从 `/drive/root` 开始 BFS；忽略 `remoteItem` 共享快捷方式和 `parentReference.driveId` 不属于当前 driveId 的项目，不读取回收站或 `sharedWithMe`。非图片忽略；MIME `image/*` 优先，图片扩展名兜底（jpg / jpeg / png / webp / bmp / gif / tif / tiff / heic / heif），`video/*` 明确拒绝。
+- 子项按 `@odata.nextLink` 分页；每页在一个 SQLite 事务中提交照片 upsert、发现的新文件夹队列、扫描计数与下一页 `nextLink`。取消或失败只把状态设为 `paused` / `failed`，不清理已扫描数据；下一次扫描从已提交页继续，未开始的目录不会重新请求。
+- 新扫描先取 `/drive/root` 的 cTag；原地文件夹完成且 cTag 未变时整棵树跳过。否则逐项比较已索引文件夹的 `folder cTag`（没有 cTag 时退回 eTag）；cTag / eTag 未变且路径未变时跳过该子树并标记为“本次已见”。图片 eTag 未变时只更新当前路径 / 父目录和“已见”，不重写其时间、尺寸与 EXIF 元数据。
+- 扫描完整完成后，未在本次扫描见到的活动照片被标记 `invalid=1` 并记录失效时间，不参与图库 / 收藏 / 相簿视图；对应失效条目可在设置 → 照片或索引清理入口删除，同时移除其本机收藏 / 相簿成员关系。OneDrive 中的照片本身从未被修改。
+- 429 时保留 `Retry-After` 到 `GraphException`，扫描器按该值退避后重试；401 / 403 归为未登录或权限失效，`HttpRequestException` / 超时 / 5xx 归为网络或服务失败，`JsonException` 等归为接口变化，SQLite / 本地 IO 归为本地存储错误。UI 仅在扫描完成且没有错误且照片数为 0 时显示“没有找到照片”；回到离线时已有索引仍可浏览，错误以横幅或错误面板呈现。
+- 扫描器最多用 3 个 worker 从 SQLite 队列原子领取 folder page（每条队列行保存 nextLink 与短期 in_flight 声明；取消 / 失败 / 进程重启时清除声明）；每页仍原子提交，写入本身由 SQLite 串行化。首次打开旧版开发库时会补齐 `scan_queue.next_link / in_flight` 列，并把旧的 `scan_state.current_folder + next_link` 迁入对应队列行后再续扫。缩略图下载最多 4 路并发，且仅由进入视口的网格单元触发，不预取原图。
+
+### 图库与查看器
+
+- 照片页用 `PhotoGridRow` 把当前筛选结果按月份分组，再按根据可用宽度重算的列数切成“行项”，由 `ListBox` + `VirtualizingStackPanel` 只实例化视口附近的行；每个行项内的单元数最多为当前列数。单元进入视觉树才请求缩略图，离开即释放位图；查看器返回时恢复 `ScrollViewer` 偏移，保留当前筛选 / 排序。
+- 视觉上采用 OneDrive 网页照片流风格：缩略图为 6px 间距、12px 圆角、无外侧卡片边框的方形块，取消缩略图下方常驻文字，时间来源放在悬停提示与查看器信息中；顶部为胶囊子导航、搜索和独立「视图」弹出层，月份标题与数量分段显示。
+- 时间来源顺序为 `photo.takenDateTime` → `createdDateTime` → `lastModifiedDateTime`，`PhotoItem.TimeSource` 和界面短标签明确区分“拍摄 / 创建 / 修改”，信息面板同时列出三个原始时间字段与来源；接口缺失的尺寸 / EXIF 显示“接口未提供”。
+- 选择状态由 ViewModel 维护，支持 Ctrl 切换与 Shift 连续选择；批量收藏、加入相簿、从当前相簿移出都只操作本机索引。相簿以加入顺序保存成员，封面取第一张仍有效照片；删除相簿不访问 OneDrive。
+- 统一查看器以 `ImageViewerItem`（照片或文件预览项）和惰性加载委托组成序列；照片库先显示已有缩略图，再调用现有 `IOneDriveClient.DownloadAsync` 按需下载当前原图；下载到 `photos/viewer-tmp/session-*` 后立即解码为 Avalonia 位图并删除临时文件。文件预览沿用既有本地缓存与相邻预取。下载 / 解码失败只显示可重试错误，不关闭窗口；本机无法解码 HEIC / TIFF 等格式时回退到 `GetThumbnailAsync(..., "large")` 的最大缩略图，并显示“不是原图”的提示。查看器不保存原图，不提供删除、移动、重命名或上传操作。
+- 查看器与核心缩放模型使用纯 Core 的 `PhotoZoomModel`：缩放时保持指针下的图像点不动；根据 fit 尺寸与舞台尺寸计算居中留白，矩阵从显式设置的左上角原点进行缩放 / 平移到 `base*(1-scale)+pan`；拖动按图像真实边界约束；缩放标签显示当前实际像素百分比。整体布局为中性不透明全幅舞台加悬浮圆角控件，信息面板按需显示，避免遮挡默认视图。
+- beta6 修复高倍平移可达性：缩放后的照片出现覆盖式水平 / 垂直 `ScrollBar`（不改变舞台几何），`PhotoZoomModel` 负责 `TryGetScrollInfo / GetScrollOffset / SetScrollOffset` 换算，滚动条拖到 0 时左边缘贴齐视口、拖到最大时右边缘贴齐；快速拖动松手后使用指数衰减的惯性平移并在图像边界停止。该设计参考 PhotoSwipe 的 PanBounds / 惯性投影、ImageGlass 的覆盖滚动条、OpenSeadragon 的视口约束与 Panzoom 的 zoom-to-point，只采用独立实现，未复制 GPL 代码。
+
+### 设置
+
+`AppSettings` 新增 `PhotoThumbnailSize`（默认 `medium`）与 `PhotoSortOrder`（默认 `newest`）；旧 `settings.json` 缺失字段时由默认值补齐。设置 → 照片显示上次扫描时间、索引照片 / 失效数量、增量重新扫描、失效条目清理、有界缩略图缓存占用 / 清理，以及需要二次确认的重建索引（会清空照片索引并重新扫描，收藏与相簿保留）。
+
+## 5.3 1.0.8 扩展子系统
+
+| 模块 | 主要组件 | 说明 |
+| --- | --- | --- |
+| 传输续传与校验 | `Services/TransferStateStore`、`Utilities/FileHash`、`Web/OneDriveWebClient`、`Models/TransferProgress` | 下载使用 `localPath + ".bod-part"` 与 `transfers/transfers.json` 中的 checkpoint（目标路径、itemId、eTag、总大小），发送 `Range: bytes=<已下载>-`，处理 206 / 200 / 416 与截断响应；完成后按 `file.hashes.sha1Hash` 校验，不一致抛 `TransferVerificationException` 并丢弃损坏下载。大文件上传创建会话后持久化 `uploadUrl` / 过期时间 / 大小 / 本地修改时间，续传前 `GET` 会话取 `nextExpectedRanges`，416 时重新对齐；分块遇 5xx / 429 / 网络异常按退避重试，暂停与带宽限制在分块间生效；未在分块中段取消会话，保留续传可能。`TransferProgress` 增加 `TransferPhase`（Transferring / Verifying / Completed）、`Verified` 与 `Message`。 |
+| 网络条件感知 | `Network/NetworkCondition.cs`、`Network/NetworkRules.cs`、`Desktop/Services/WindowsNetworkMonitor.cs` | 平台无关的 `INetworkMonitor` / `NetworkPolicy` / `NetworkTransferGate`；Windows 用 WinRT `NetworkInformation` 读取 `NetworkCostType / Roaming / OverDataLimit` 与 WLAN / WWAN 类型，`NetworkChange` 事件刷新，失败回退网卡分类；`WindowsIdleProvider` 使用 `GetLastInputInfo`。传输入口 `EnsureTransferNetworkAsync` 等待门控，网络变化时对运行中传输调用 `Pause / Resume`；自动同步检查 `CanSyncByNetwork`。设置项：`PauseTransfersOnMetered`、`SyncOnlyOnWifi`、`SyncOnlyWhenIdle`。 |
+| 同步历史与回滚 | `Sync/SyncHistoryStore`、`Sync/SyncBackupStore`、`Sync/SyncRollbackService`、`Web/FolderSyncService` | 每次同步在 `sync/sync.db` 建 `sync_runs` 与 `sync_operations`；上传新文件记录 `upload-new`，覆盖上传前读取版本历史记录 `previousVersionId`（`upload-overwrite`），下载新文件记录 `download-new`，覆盖下载前把本地文件复制到 `sync/backups/<runId>/<relative>`（`download-overwrite`），冲突副本记录 `conflict-copy`，单项失败也入日志。回滚按操作倒序执行并在每条操作上持久化 `rollback_state / rollback_message`；部分失败可重试，`Failed` 与无版本记录的覆盖标注不可回滚。`SyncManyAsync` 完成后按设置裁剪历史与备份。 |
+| 多账号会话 | `Auth/WebAuthService`、`Auth/AccountCatalogStore`、`Auth/WebTokenStore`、`Models/SavedAccountInfo` | `WebAuthService` 新增账号目录与按账号创建的 provider / token store 工厂；默认账号沿用 `session.web` 与 `WebView2/` 目录，确保旧会话可在首次启动迁移；新账号使用 `accounts/session.<id>.web` 与 `WebView2-accounts/<id>`。`BeginAddAccount` 生成待提交账号，登录成功后写入 `accounts.json`；`SwitchAccountAsync` 加载目标会话文件；退出当前账号时自动选择最近使用的其他账号。按用户确认，本机设置、照片库、同步与离线数据不按账号隔离。 |
+| 空间与清理 | `Storage/StorageAnalysisService`、`Storage/StorageModels`、`Desktop/Services/StorageAnalysisWindow`、`DuplicateCleanupWindow`、`ShareOverviewWindow`、`NotificationCenterWindow` | 递归 `GetChildrenAsync` 扫描当前账号文件树（跳过 `remoteItem` 共享快捷方式，限制 2 万文件夹 / 20 万文件并标记截断）；纯函数 `Analyze` 输出文件夹、类型、扩展名、按月份占用与大 / 陈旧文件；重复文件只在大小相同且 SHA-1 或 QuickXor 哈希相同且非空时分组，列表缺哈希时逐项 `GetItemAsync` 回读一次；页面可批量移入回收站。我的分享记录保存在 `AppSettings.ShareLinks`，由 `SharingWindow` 创建成功回调写入；通知记录保存在 `AppSettings.Notifications`。 |
+| 搜索、重命名与文档 | `Search/SearchFilter`、`Utilities/BatchRenamePlanner`、`Archives/ArchiveService`、`Documents/OfficeTextExtractor`、`Documents/MarkdownParser`、`Documents/CodeHighlighter`、`Desktop/Services/TextDocumentWindow`、`ArchivePreviewWindow`、`BatchRenameDialog`、`CommandPaletteWindow`、`UploadDropWindow` | 搜索筛选为客户端纯函数并复用于保存的搜索；批量重命名先整批计算与校验再逐个 `RenameAsync`；压缩包用 SharpCompress 流式读取与解压（校验路径穿越、文件数与总大小）；Office 文本用 `ZipArchive + XDocument` 提取 `word/document.xml`、`xl/sharedStrings.xml` 与工作表、`ppt/slides/slideN.xml`；预览窗口以原生控件渲染 Markdown 与高亮代码，文本类可编辑并通过 `IOneDriveTextWriter.UpdateTextItemAsync`（`PUT /drive/items/{id}/content`）覆盖保存。 |
+| 快捷入口与集成 | `Desktop/Services/DesktopUserDialogService`、`ScreenshotOverlayWindow`、`WindowsClipboardImage`、`UI/Services/GlobalHotkeyService`、`Views/MainWindow.axaml.cs` | 主屏截图用 System.Drawing `CopyFromScreen`，Avalonia 全屏覆盖层拖选区域后按 `RenderScaling` 裁剪为 PNG，经 `UploadQuickImageAsync` 上传到设置的 OneDrive 文件夹并可选创建分享链接、复制并记录；剪贴板图片先试注册格式 `PNG` 再试 `CF_DIB`；全局快捷键运行在独立 Win32 消息循环线程；命令面板 `Ctrl+K` 关闭后再派发命令，避免模态嵌套；任务栏进度用 `ITaskbarList3` COM 接口，托盘提示与任务栏状态由 VM 聚合的运行中传输进度驱动，分别受 `TaskbarProgressEnabled` / `TrayProgressEnabled` 控制。 |
+
+> 新增设置字段均带默认值，旧 `settings.json` 缺失时自动补齐；`TransferStateStore`、`sync/`、`accounts/` 等只写入本机应用数据目录，不进入发布目录或 OneDrive。桌面壳目标框架为 `net8.0-windows10.0.19041.0`。
+
 ## 6. 安全边界
 
 - **Cookie**：保留在 WebView2 Profile；`session.web` 中保存加密快照。
@@ -153,6 +212,8 @@ GET    /_api/v2.0/drive/items/{id}/content
 - **退出登录**：删除 `session.web`，并清除 WebView2 Profile 数据。
 - **发布目录**：不得包含 `session.web`、`session.cookies`、`WebView2/`、日志或用户数据。
 - **文件内容**：只在用户设备与 Microsoft 服务之间传输，BetterOneDrive 不经过第三方中转服务器。
+- **照片库**：索引、缩略图、收藏、相簿只保存在 `%LOCALAPPDATA%\BetterOneDrive\photos\`，不得复制到 `releases/`；照片日志只记录异常类型、数量与操作类别，不记录文件名、完整路径、Cookie、令牌或照片内容。
+- **照片只读**：照片模块的远端依赖只有 `/drive/root`、children 分页、thumbnail 与现有下载 / Range 只读接口；不调用上传、移动、重命名、删除、恢复或修改元数据接口。原图临时文件位于 `photos/viewer-tmp/`，解码后删除，缩略图磁盘缓存按容量上限修剪。
 
 ## 7. 已知限制
 
@@ -173,3 +234,4 @@ GET    /_api/v2.0/drive/items/{id}/content
   - 上传/下载/新建文件夹/重命名/删除路径正确；
   - 401 后能刷新一次令牌；
   - 发布目录不含 Cookie、令牌、WebView2 Profile 或日志。
+  - 照片库：图片识别、时间回退、去重、cTag / eTag 跳过、失效清理、收藏 / 相簿持久化、旧队列迁移续扫、可续扫描、受控并发、指针锚定缩放与滚动偏移边缘可达性测试通过（当前 93/93）；缩放状态只保存 `Scale` 与归一化 `CenterX / CenterY`，图片原点由 `GetContentOrigin` 统一交给 `ImageViewerWindow` 映射；本地索引 / 缩略图 / 原图临时目录不进入发布包，真实账号的可见窗口交互需由用户本机复核。

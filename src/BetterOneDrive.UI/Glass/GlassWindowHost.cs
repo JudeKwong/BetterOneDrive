@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -45,6 +46,8 @@ public sealed class GlassWindowHost : IDisposable
     private byte[] _samples = [];
     private long _fastUntilTicks;
     private List<FrameLayer> _lastFrames = [];
+    private int _renderEpoch;
+    private int _lastComposedEpoch = -1;
 
     private sealed record FrameLayer(LiquidGlassLayer Layer, int X, int Y, int Width, int Height, GlassSpec Spec);
 
@@ -118,9 +121,15 @@ public sealed class GlassWindowHost : IDisposable
     private void OnRuntimeChanged()
     {
         if (_disposed) return;
-        if (GlassRuntime.Enabled) Start();
+        if (GlassRuntime.Enabled)
+        {
+            // 用户重新开启时从干净状态开始：清掉旧的失败标记与缓存，确保下一帧真正重绘。
+            _failed = false;
+            Start();
+        }
         else
         {
+            InvalidateComposition();
             _timer.Stop();
             SetExcluded(false);
             foreach (var layer in _layers) layer.Clear();
@@ -139,9 +148,21 @@ public sealed class GlassWindowHost : IDisposable
             return;
         }
 
+        // 每次启动（首次打开、重新开启、失败重试、增加图层）都要求下一帧重新合成，
+        // 不能沿用关闭前“桌面没变”的缓存结论。
+        InvalidateComposition();
         _fastUntilTicks = Environment.TickCount64 + 400;
         if (!_timer.IsEnabled) _timer.Start();
         Kick();
+    }
+
+    /// <summary>
+    /// Marks every cached backdrop/frame as stale and invalidates an in-flight compose. Safe to
+    /// call on the UI thread while a background compose is still running.
+    /// </summary>
+    private void InvalidateComposition()
+    {
+        Interlocked.Increment(ref _renderEpoch);
     }
 
     private void Kick()
@@ -205,24 +226,53 @@ public sealed class GlassWindowHost : IDisposable
         _busy = true;
         var jobOrigin = origin;
         int jobWidth = width, jobHeight = height, jobDownscale = downscale;
-        Task.Run(() => Compose(jobOrigin, jobWidth, jobHeight, jobDownscale, frames));
+        var epoch = Volatile.Read(ref _renderEpoch);
+        Task.Run(() => Compose(jobOrigin, jobWidth, jobHeight, jobDownscale, frames, epoch));
     }
 
-    private void Compose(PixelPoint origin, int width, int height, int downscale, List<FrameLayer> frames)
+    private void Compose(
+        PixelPoint origin,
+        int width,
+        int height,
+        int downscale,
+        List<FrameLayer> frames,
+        int epoch)
     {
         long startedAt = Environment.TickCount64;
         try
         {
-            if (_disposed) return;
-
-            if (!_capture.TryCapture(origin.X, origin.Y, width, height, out var pixels))
+            if (IsStale(epoch))
             {
-                UiThread(() => Fail("抓屏失败", retry: true));
+                UiThread(() => _busy = false);
                 return;
             }
 
-            bool backdropSame = BackdropUnchanged(pixels, downscale);
-            if (backdropSame && FramesEqual(frames, _lastFrames))
+            if (!_capture.TryCapture(origin.X, origin.Y, width, height, out var pixels))
+            {
+                UiThread(() =>
+                {
+                    if (IsStale(epoch))
+                    {
+                        _busy = false;
+                        return;
+                    }
+
+                    Fail("抓屏失败", retry: true);
+                });
+                return;
+            }
+
+            if (IsStale(epoch))
+            {
+                UiThread(() => _busy = false);
+                return;
+            }
+
+            // 启停/重试后 epoch 会变化，此时即使桌面没变也必须重新合成并呈现，
+            // 否则图层的旧位图已被清除，界面会看起来“开关没生效”。
+            bool force = epoch != Volatile.Read(ref _lastComposedEpoch);
+            bool backdropSame = !force && BackdropUnchanged(pixels, downscale);
+            if (!force && backdropSame && FramesEqual(frames, _lastFrames))
             {
                 UiThread(() =>
                 {
@@ -243,9 +293,20 @@ public sealed class GlassWindowHost : IDisposable
 
             _backdrop.BuildMips();
 
+            if (IsStale(epoch))
+            {
+                UiThread(() => _busy = false);
+                return;
+            }
+
             foreach (var frame in frames)
             {
-                if (_disposed) return;
+                if (IsStale(epoch))
+                {
+                    UiThread(() => _busy = false);
+                    return;
+                }
+
                 int bx = frame.X / downscale, by = frame.Y / downscale;
                 int bw = Math.Max(1, frame.Width / downscale), bh = Math.Max(1, frame.Height / downscale);
                 if (bx + bw > _backdrop.Width) bw = Math.Max(1, _backdrop.Width - bx);
@@ -257,8 +318,6 @@ public sealed class GlassWindowHost : IDisposable
                 FrameComposed?.Invoke(frame.Layer, buffer, bw, bh);
             }
 
-            _lastFrames = frames;
-
             if (!_loggedFirstFrame)
             {
                 _loggedFirstFrame = true;
@@ -269,6 +328,14 @@ public sealed class GlassWindowHost : IDisposable
 
             UiThread(() =>
             {
+                if (IsStale(epoch))
+                {
+                    _busy = false;
+                    return;
+                }
+
+                _lastFrames = frames;
+                _lastComposedEpoch = epoch;
                 foreach (var frame in frames) frame.Layer.Present();
                 _busy = false;
             });
@@ -279,9 +346,19 @@ public sealed class GlassWindowHost : IDisposable
             UiThread(() =>
             {
                 _busy = false;
-                Fail("合成失败", retry: true);
+                if (!IsStale(epoch))
+                {
+                    Fail("合成失败", retry: true);
+                }
             });
         }
+    }
+
+    private bool IsStale(int epoch)
+    {
+        return _disposed
+            || !GlassRuntime.Enabled
+            || epoch != Volatile.Read(ref _renderEpoch);
     }
 
     private static void UiThread(Action action)
@@ -358,6 +435,7 @@ public sealed class GlassWindowHost : IDisposable
     {
         if (_failed || _disposed) return;
         _failed = true;
+        InvalidateComposition();
         _timer.Stop();
         SetExcluded(false);
         foreach (var layer in _layers) layer.Clear();

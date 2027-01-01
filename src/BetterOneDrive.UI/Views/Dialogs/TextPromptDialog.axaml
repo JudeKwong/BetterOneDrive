@@ -3,10 +3,14 @@
         x:Class="BetterOneDrive.UI.Views.Dialogs.TextPromptDialog"
         Width="420" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource PaperBrush}">
-  <Border Padding="24,22" BorderBrush="{DynamicResource PaperBorderBrush}" BorderThickness="1">
+  <Border Padding="26,24" BorderBrush="{DynamicResource PaperBorderBrush}" BorderThickness="1">
     <StackPanel Spacing="12">
-      <TextBlock x:Name="MessageText" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}"
-                 TextWrapping="Wrap" LineHeight="19" />
+      <StackPanel Spacing="6">
+        <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+        <TextBlock x:Name="MessageText" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
+                   TextWrapping="Wrap" LineHeight="20" />
+      </StackPanel>
       <TextBox x:Name="InputBox" Margin="0,2,0,0" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
         <Button Classes="secondary" Content="取消" Click="OnCancelClick" IsCancel="True" MinWidth="72" />

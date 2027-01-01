@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Enumeration;
 using BetterOneDrive.Core.Models;
+using BetterOneDrive.Core.Sync;
 
 namespace BetterOneDrive.Core.Web;
 
@@ -22,7 +23,8 @@ public sealed record SyncResult(
     int Downloaded,
     int Skipped,
     int Conflicts,
-    DateTimeOffset CompletedAt);
+    DateTimeOffset CompletedAt,
+    string? RunId = null);
 
 /// <summary>
 /// Conservative folder reconciliation. It never propagates deletions automatically because the
@@ -32,10 +34,20 @@ public sealed record SyncResult(
 public sealed class FolderSyncService
 {
     private readonly IOneDriveClient _client;
+    private readonly SyncHistoryStore? _history;
+    private readonly SyncBackupStore? _backups;
+    private readonly ISyncStateSink? _stateSink;
 
-    public FolderSyncService(IOneDriveClient client)
+    public FolderSyncService(
+        IOneDriveClient client,
+        SyncHistoryStore? history = null,
+        SyncBackupStore? backups = null,
+        ISyncStateSink? stateSink = null)
     {
         _client = client;
+        _history = history;
+        _backups = backups;
+        _stateSink = stateSink;
     }
 
     public async Task<SyncResult> SyncAsync(
@@ -43,6 +55,66 @@ public sealed class FolderSyncService
         IProgress<SyncProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        var state = new SyncRunState(_history?.StartRun(setting, setting.Direction, DateTimeOffset.Now));
+        try
+        {
+            var result = await SyncCoreAsync(setting, state, progress, cancellationToken).ConfigureAwait(false);
+            if (state.RunId is not null)
+            {
+                _history!.CompleteRun(
+                    state.RunId,
+                    result.CompletedAt,
+                    state.Failed > 0 ? SyncRunStatuses.CompletedWithErrors : SyncRunStatuses.Completed,
+                    result.Uploaded,
+                    result.Downloaded,
+                    result.Skipped,
+                    result.Conflicts);
+            }
+
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            if (state.RunId is not null)
+            {
+                _history!.CompleteRun(
+                    state.RunId,
+                    DateTimeOffset.Now,
+                    SyncRunStatuses.Cancelled,
+                    0,
+                    0,
+                    0,
+                    0);
+            }
+
+            throw;
+        }
+        catch (Exception ex)
+        {
+            if (state.RunId is not null)
+            {
+                _history!.CompleteRun(
+                    state.RunId,
+                    DateTimeOffset.Now,
+                    SyncRunStatuses.Failed,
+                    0,
+                    0,
+                    0,
+                    0,
+                    ex.Message);
+            }
+
+            throw;
+        }
+    }
+
+    private async Task<SyncResult> SyncCoreAsync(
+        SyncFolderSetting setting,
+        SyncRunState state,
+        IProgress<SyncProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var runId = state.RunId;
         if (string.IsNullOrWhiteSpace(setting.LocalPath))
         {
             throw new InvalidOperationException("同步任务没有配置本地目录。");
@@ -130,6 +202,8 @@ public sealed class FolderSyncService
                     {
                         await _client.UploadAsync(localPath!, remotePath, cancellationToken: cancellationToken)
                             .ConfigureAwait(false);
+                        RecordOperation(runId, SyncOperationKinds.UploadNew, relativePath, localPath, remotePath);
+                        MarkState(localPath, SyncFileStates.Synced);
                         uploaded++;
                     }
                     else
@@ -154,6 +228,14 @@ public sealed class FolderSyncService
                             File.SetLastWriteTimeUtc(localPath, remoteModified.UtcDateTime);
                         }
 
+                        RecordOperation(
+                            runId,
+                            SyncOperationKinds.DownloadNew,
+                            relativePath,
+                            localPath,
+                            remotePath,
+                            remoteFile.Id);
+                        MarkState(localPath, SyncFileStates.Synced);
                         downloaded++;
                     }
                     else
@@ -172,12 +254,27 @@ public sealed class FolderSyncService
                     }
                     else if (delta > TimeSpan.Zero && direction is SyncDirection.Upload or SyncDirection.TwoWay)
                     {
+                        var previousVersionId = await TryGetLatestVersionIdAsync(remoteFile.Id, cancellationToken)
+                            .ConfigureAwait(false);
                         await _client.UploadAsync(localPath, remotePath, cancellationToken: cancellationToken)
                             .ConfigureAwait(false);
+                        RecordOperation(
+                            runId,
+                            SyncOperationKinds.UploadOverwrite,
+                            relativePath,
+                            localPath,
+                            remotePath,
+                            remoteFile.Id,
+                            previousVersionId);
+                        MarkState(localPath, SyncFileStates.Synced);
                         uploaded++;
                     }
                     else if (delta < TimeSpan.Zero && direction is SyncDirection.Download or SyncDirection.TwoWay)
                     {
+                        // Keep a local safety copy before replacing the file so the run can be rolled back.
+                        var backupPath = runId is not null && _backups is not null
+                            ? _backups.BackupFile(runId, relativePath, localPath)
+                            : null;
                         await _client.DownloadAsync(remoteFile.Id, localPath, cancellationToken: cancellationToken)
                             .ConfigureAwait(false);
                         if (remoteModified > DateTime.MinValue)
@@ -185,6 +282,15 @@ public sealed class FolderSyncService
                             File.SetLastWriteTimeUtc(localPath, remoteModified);
                         }
 
+                        RecordOperation(
+                            runId,
+                            SyncOperationKinds.DownloadOverwrite,
+                            relativePath,
+                            localPath,
+                            remotePath,
+                            remoteFile.Id,
+                            backupPath: backupPath);
+                        MarkState(localPath, SyncFileStates.Synced);
                         downloaded++;
                     }
                     else
@@ -200,6 +306,14 @@ public sealed class FolderSyncService
                         var conflictPath = BuildConflictPath(localRoot, relativePath, remoteModified);
                         await _client.DownloadAsync(remoteFile.Id, conflictPath, cancellationToken: cancellationToken)
                             .ConfigureAwait(false);
+                        RecordOperation(
+                            runId,
+                            SyncOperationKinds.ConflictCopy,
+                            relativePath,
+                            conflictPath,
+                            remotePath,
+                            remoteFile.Id);
+                        MarkState(conflictPath, SyncFileStates.Conflict);
                         conflicts++;
                     }
                 }
@@ -207,13 +321,104 @@ public sealed class FolderSyncService
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or GraphException)
             {
                 skipped++;
+                state.Failed++;
+                if (localFile is not null)
+                {
+                    MarkState(localPath, SyncFileStates.Error);
+                }
+
+                RecordOperation(
+                    runId,
+                    SyncOperationKinds.Failed,
+                    relativePath,
+                    localPath,
+                    remotePath,
+                    message: ex.Message);
                 progress?.Report(new SyncProgress("同步项目失败：" + ex.Message, completed, total, relativePath));
             }
 
             completed++;
         }
 
-        return new SyncResult(uploaded, downloaded, skipped, conflicts, DateTimeOffset.Now);
+        return new SyncResult(uploaded, downloaded, skipped, conflicts, DateTimeOffset.Now, runId);
+    }
+
+    private async Task<string?> TryGetLatestVersionIdAsync(string itemId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var versions = await _client.GetVersionsAsync(itemId, cancellationToken).ConfigureAwait(false);
+            return versions.FirstOrDefault()?.Id;
+        }
+        catch (Exception ex) when (ex is GraphException or HttpRequestException or IOException or TaskCanceledException)
+        {
+            // Version history may be unavailable for some accounts; the rollback is then reported
+            // as not reversible for this particular overwrite instead of failing the sync.
+            return null;
+        }
+    }
+
+    private void RecordOperation(
+        string? runId,
+        string kind,
+        string relativePath,
+        string? localPath = null,
+        string? remotePath = null,
+        string? remoteItemId = null,
+        string? previousVersionId = null,
+        string? backupPath = null,
+        string? message = null)
+    {
+        if (runId is null || _history is null)
+        {
+            return;
+        }
+
+        _history.AddOperation(new SyncOperationRecord
+        {
+            RunId = runId,
+            Kind = kind,
+            RelativePath = relativePath,
+            LocalPath = localPath,
+            RemotePath = remotePath,
+            RemoteItemId = remoteItemId,
+            PreviousVersionId = previousVersionId,
+            BackupPath = backupPath,
+            RollbackState = kind == SyncOperationKinds.Failed
+                ? SyncRollbackStates.NotReversible
+                : SyncRollbackStates.Pending,
+            RollbackMessage = message,
+            CreatedAt = DateTimeOffset.Now
+        });
+    }
+
+    private void MarkState(string? localPath, string value)
+    {
+        if (_stateSink is null || string.IsNullOrWhiteSpace(localPath))
+        {
+            return;
+        }
+
+        try
+        {
+            _stateSink.Mark(localPath!, value);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // Sync state markers are best-effort shell decoration; never fail a transfer for them.
+        }
+    }
+
+    private sealed class SyncRunState
+    {
+        public SyncRunState(string? runId)
+        {
+            RunId = runId;
+        }
+
+        public string? RunId { get; }
+
+        public int Failed { get; set; }
     }
 
     private async Task CollectRemoteAsync(

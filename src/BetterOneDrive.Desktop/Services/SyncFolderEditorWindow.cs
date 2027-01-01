@@ -59,9 +59,9 @@ internal sealed class SyncFolderEditorWindow : Window
         };
         _status = new TextBlock { FontSize = 12, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap };
 
-        var chooseLocal = new Button { Content = "选择…", Padding = new Thickness(14, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var chooseLocal = new Button { Content = "选择…", MinWidth = 72, Classes = { "secondary" }, Margin = new Thickness(8, 0, 0, 0) };
         chooseLocal.Click += async (_, _) => await ChooseLocalAsync();
-        var chooseRemote = new Button { Content = "选择 OneDrive 文件夹…", Padding = new Thickness(14, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var chooseRemote = new Button { Content = "选择 OneDrive 文件夹…", Classes = { "secondary" }, Margin = new Thickness(8, 0, 0, 0) };
         chooseRemote.Click += async (_, _) => await ChooseRemoteAsync();
 
         var localRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -74,9 +74,9 @@ internal sealed class SyncFolderEditorWindow : Window
         Grid.SetColumn(chooseRemote, 1);
         remoteRow.Children.Add(chooseRemote);
 
-        var save = new Button { Content = "保存", Padding = new Thickness(18, 8) };
+        var save = new Button { Content = "保存", MinWidth = 84, Classes = { "primary" } };
         save.Click += (_, _) => SaveAndClose();
-        var cancel = new Button { Content = "取消", Padding = new Thickness(18, 8) };
+        var cancel = new Button { Content = "取消", MinWidth = 84, Classes = { "secondary" }, IsCancel = true };
         cancel.Click += (_, _) => Close(null);
         var footer = new StackPanel
         {
@@ -91,8 +91,12 @@ internal sealed class SyncFolderEditorWindow : Window
             Spacing = 8,
             Children =
             {
-                new TextBlock { Text = "同步文件夹", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
-                new TextBlock { Text = "定期比较本地与 OneDrive。自动同步不会传播删除操作；双向冲突时可保留两份。", FontSize = 12, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) },
+                UiTheme.WindowTitle(existing is null ? "新建同步文件夹" : "编辑同步文件夹"),
+                new Border
+                {
+                    Margin = new Thickness(0, 0, 0, 14),
+                    Child = UiTheme.WindowSubtitle("定期比较本地与 OneDrive。自动同步不会传播删除操作；双向冲突时可保留两份。")
+                },
                 Label("本地目录"), localRow,
                 Label("OneDrive 目录"), remoteRow,
                 Label("同步方向"), _direction,
@@ -105,11 +109,20 @@ internal sealed class SyncFolderEditorWindow : Window
 
         Content = new Grid
         {
-            Margin = new Thickness(28),
+            Margin = new Thickness(28, 24, 28, 22),
             RowDefinitions = new RowDefinitions("*,Auto"),
             Children = { new ScrollViewer { Content = form }, footer }
         };
         Grid.SetRow(footer, 1);
+        footer.Margin = new Thickness(0, 16, 0, 0);
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape)
+            {
+                e.Handled = true;
+                Close(null);
+            }
+        };
     }
 
     private static Control Label(string text) => new TextBlock
@@ -148,6 +161,8 @@ internal sealed class SyncFolderEditorWindow : Window
         if (string.IsNullOrWhiteSpace(_localPath.Text))
         {
             _status.Text = "请选择本地目录。";
+            _status.Foreground = UiTheme.Danger;
+            _localPath.Focus();
             return;
         }
 

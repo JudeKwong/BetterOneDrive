@@ -32,3 +32,9 @@ public interface IOneDrivePreviewSource
         long? to,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>Allows the text preview window to save edited text back to the item.</summary>
+public interface IOneDriveTextWriter
+{
+    Task UpdateTextItemAsync(string itemId, string content, CancellationToken cancellationToken = default);
+}

@@ -161,6 +161,7 @@ public sealed class TransferItemViewModel : ObservableObject
 
     public void ResetForRetry()
     {
+        _verificationSuffix = string.Empty;
         IsFailed = false;
         IsRunning = true;
         IsPaused = false;
@@ -176,11 +177,38 @@ public sealed class TransferItemViewModel : ObservableObject
     public void Report(TransferProgress progress)
     {
         Progress = progress.Percentage;
+        if (progress.Phase == TransferPhase.Verifying)
+        {
+            Status = "正在校验哈希…";
+            return;
+        }
+
+        if (progress.Phase == TransferPhase.Completed)
+        {
+            _verificationSuffix = progress.Verified == true
+                ? " · 哈希校验通过"
+                : progress.Verified == false ? " · 哈希校验失败" : string.Empty;
+            if (!string.IsNullOrWhiteSpace(progress.Message))
+            {
+                Status = $"{DirectionText}完成 · {progress.Message}";
+            }
+
+            UpdateSpeed(progress.Transferred);
+            return;
+        }
+
         Status = progress.Total is > 0
-            ? $"{DirectionText}中 {progress.Percentage:F0}% · {FileSizeFormatter.Format(progress.Transferred)} / {FileSizeFormatter.Format(progress.Total.Value)}"
+            ? (string.IsNullOrWhiteSpace(progress.Message)
+                ? $"{DirectionText}中 {progress.Percentage:F0}% · {FileSizeFormatter.Format(progress.Transferred)} / {FileSizeFormatter.Format(progress.Total.Value)}"
+                : $"{progress.Message} · {progress.Percentage:F0}%")
             : $"{DirectionText}中 · {FileSizeFormatter.Format(progress.Transferred)}";
         UpdateSpeed(progress.Transferred);
     }
+
+    private string _verificationSuffix = string.Empty;
+
+    /// <summary>Appended to the final transfer status, e.g. " · 哈希校验通过".</summary>
+    public string VerificationSuffix => _verificationSuffix;
 
     public void ReportFolder(FolderDownloadProgress progress)
     {

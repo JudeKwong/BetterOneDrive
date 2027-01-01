@@ -1,4 +1,5 @@
 using BetterOneDrive.Core.Models;
+using BetterOneDrive.Core.Services;
 using Xunit;
 
 namespace BetterOneDrive.Core.Tests;
@@ -34,6 +35,30 @@ public sealed class ModelTests
 
         Assert.False(settings.CloseToTray);
         Assert.Equal(64, settings.PreloadFolderCount);
+    }
+
+    [Fact]
+    public async Task SettingsStore_LoadsOldConfigWithPhotoDefaults()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "bod-old-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(dir, "settings.json"),
+                """{ "theme": "Dark", "lastSection": "files", "preloadFolderCount": 64 }""",
+                TestContext.Current.CancellationToken);
+            var store = new SettingsStore(new DefaultAppPaths(dir));
+            var settings = await store.LoadAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("Dark", settings.Theme);
+            Assert.Equal("files", settings.LastSection);
+            Assert.Equal("medium", settings.PhotoThumbnailSize);
+            Assert.Equal("newest", settings.PhotoSortOrder);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
     [Fact]
     public void TokenSet_ExpiresWithinTwoMinuteBuffer()

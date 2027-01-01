@@ -1,15 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using BetterOneDrive.Core.Models;
+using BetterOneDrive.Core.Photos;
 using BetterOneDrive.Core.Services;
+using BetterOneDrive.Core.Storage;
+using BetterOneDrive.Core.Sync;
 using BetterOneDrive.Core.Web;
 using BetterOneDrive.UI.Services;
 using BetterOneDrive.UI.Views.Dialogs;
+using Drawing = System.Drawing;
+using DrawingImaging = System.Drawing.Imaging;
 
 namespace BetterOneDrive.Desktop.Services;
 
@@ -86,15 +93,26 @@ public sealed class DesktopUserDialogService : IUserDialogService
         IPreviewCacheService cache,
         AppSettings settings,
         string appVersion,
-        Func<Task> onChanged)
+        Func<Task> onChanged,
+        IPhotoSettingsService? photos = null)
     {
         if (Owner is null)
         {
             return;
         }
 
-        var dialog = new SettingsWindow(cache, settings, appVersion, onChanged);
+        var dialog = new SettingsWindow(cache, settings, appVersion, onChanged, photos);
         await dialog.ShowDialog(Owner);
+    }
+
+    public async Task<PhotoAlbumPickResult?> PickPhotoAlbumAsync(IReadOnlyList<PhotoAlbum> albums)
+    {
+        if (Owner is null)
+        {
+            return null;
+        }
+
+        return await PhotoAlbumPickerWindow.PickAsync(Owner, albums);
     }
     public async Task<string?> PickUploadFolderAsync()
     {
@@ -191,14 +209,14 @@ public sealed class DesktopUserDialogService : IUserDialogService
         var dialog = new CloudFolderPickerWindow(client, initialPath);
         return await dialog.ShowDialog<CloudFolderSelection?>(Owner);
     }
-    public async Task ShowSharingAsync(IOneDriveClient client, string itemId, string itemName)
+    public async Task ShowSharingAsync(IOneDriveClient client, string itemId, string itemName, Action<ShareLink>? onLinkCreated = null)
     {
         if (Owner is null)
         {
             return;
         }
 
-        var window = new SharingWindow(client, itemId, itemName);
+        var window = new SharingWindow(client, itemId, itemName, onLinkCreated);
         await window.ShowDialog(Owner);
     }
 
@@ -266,6 +284,204 @@ public sealed class DesktopUserDialogService : IUserDialogService
         catch (Exception ex)
         {
             AppLog.Error($"Could not open URL '{url}'.", ex);
+        }
+    }
+
+    private UploadDropWindow? _uploadDropWindow;
+
+    public async Task ShowStorageAnalysisAsync(StorageAnalysisService service, string rootPath)
+    {
+        if (Owner is null)
+        {
+            return;
+        }
+
+        await new StorageAnalysisWindow(service, rootPath).ShowDialog(Owner);
+    }
+
+    public async Task ShowDuplicateCleanupAsync(StorageAnalysisService service, IOneDriveClient client, string rootPath)
+    {
+        if (Owner is null)
+        {
+            return;
+        }
+
+        await new DuplicateCleanupWindow(service, client, rootPath).ShowDialog(Owner);
+    }
+
+    public async Task ShowSyncHistoryAsync(
+        SyncHistoryStore history,
+        SyncBackupStore backups,
+        IOneDriveClient client,
+        Action onRolledBack)
+    {
+        if (Owner is null)
+        {
+            return;
+        }
+
+        await new SyncHistoryWindow(history, backups, client, onRolledBack).ShowDialog(Owner);
+    }
+
+    public async Task ShowShareOverviewAsync(IOneDriveClient client, AppSettings settings, Func<Task> onChanged)
+    {
+        if (Owner is null)
+        {
+            return;
+        }
+
+        await new ShareOverviewWindow(client, settings, onChanged).ShowDialog(Owner);
+    }
+
+    public async Task ShowNotificationCenterAsync(AppSettings settings, Func<Task> onChanged)
+    {
+        if (Owner is null)
+        {
+            return;
+        }
+
+        await new NotificationCenterWindow(settings, onChanged).ShowDialog(Owner);
+    }
+
+    public async Task<int> ShowBatchRenameAsync(IOneDriveClient client, IReadOnlyList<BatchRenameItem> items)
+    {
+        if (Owner is null)
+        {
+            return 0;
+        }
+
+        return await new BatchRenameDialog(client, items).ShowDialog<int>(Owner);
+    }
+
+    public async Task ShowCommandPaletteAsync(IReadOnlyList<PaletteCommand> commands)
+    {
+        if (Owner is null)
+        {
+            return;
+        }
+
+        await new CommandPaletteWindow(commands).ShowDialog(Owner);
+    }
+
+    public async Task<string?> CaptureRegionScreenshotAsync()
+    {
+        if (Owner is null || !OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        var primary = Owner.Screens.Primary;
+        if (primary is null)
+        {
+            return null;
+        }
+
+        var bounds = primary.Bounds;
+        var tempDirectory = Path.Combine(Path.GetTempPath(), "BetterOneDrive", "capture-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+        var screenPath = Path.Combine(tempDirectory, "screen.png");
+        try
+        {
+            using (var bitmap = new Drawing.Bitmap(bounds.Width, bounds.Height, DrawingImaging.PixelFormat.Format32bppArgb))
+            using (var graphics = Drawing.Graphics.FromImage(bitmap))
+            {
+                graphics.CopyFromScreen(
+                    bounds.X,
+                    bounds.Y,
+                    0,
+                    0,
+                    new Drawing.Size(bounds.Width, bounds.Height),
+                    Drawing.CopyPixelOperation.SourceCopy);
+                bitmap.Save(screenPath, DrawingImaging.ImageFormat.Png);
+            }
+
+            var overlay = new ScreenshotOverlayWindow(screenPath);
+            var selection = await overlay.ShowDialog<Rect?>(Owner);
+            if (selection is not { } rect)
+            {
+                TryDeleteDirectory(tempDirectory);
+                return null;
+            }
+
+            var scale = overlay.SelectionScale;
+            using var source = new Drawing.Bitmap(screenPath);
+            var pixelX = Math.Clamp((int)Math.Round(rect.X * scale), 0, source.Width - 1);
+            var pixelY = Math.Clamp((int)Math.Round(rect.Y * scale), 0, source.Height - 1);
+            var pixelWidth = Math.Clamp((int)Math.Round(rect.Width * scale), 1, source.Width - pixelX);
+            var pixelHeight = Math.Clamp((int)Math.Round(rect.Height * scale), 1, source.Height - pixelY);
+            using var crop = source.Clone(new Drawing.Rectangle(pixelX, pixelY, pixelWidth, pixelHeight), source.PixelFormat);
+            var outputPath = Path.Combine(tempDirectory, "capture.png");
+            crop.Save(outputPath, DrawingImaging.ImageFormat.Png);
+            try
+            {
+                File.Delete(screenPath);
+            }
+            catch (IOException)
+            {
+                // The temporary full-screen image is cleaned up with the directory later.
+            }
+
+            return outputPath;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Screenshot capture failed.", ex);
+            TryDeleteDirectory(tempDirectory);
+            return null;
+        }
+    }
+
+    public Task<string?> TryReadClipboardImageAsync()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        try
+        {
+            return Task.FromResult(WindowsClipboardImage.TrySavePng());
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Could not read an image from the clipboard.", ex);
+            return Task.FromResult<string?>(null);
+        }
+    }
+
+    public Task ToggleUploadDropWindowAsync(Func<IReadOnlyList<string>, Task> upload)
+    {
+        if (_uploadDropWindow is null)
+        {
+            _uploadDropWindow = new UploadDropWindow { Upload = upload };
+            _uploadDropWindow.Show();
+        }
+        else if (_uploadDropWindow.IsVisible)
+        {
+            _uploadDropWindow.Hide();
+        }
+        else
+        {
+            _uploadDropWindow.Upload = upload;
+            _uploadDropWindow.Show();
+            _uploadDropWindow.Activate();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Info("Could not clean up capture directory: " + ex.GetType().Name);
         }
     }
 }

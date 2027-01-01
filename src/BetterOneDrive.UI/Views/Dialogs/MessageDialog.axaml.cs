@@ -16,6 +16,7 @@ public partial class MessageDialog : Window
         : this()
     {
         Title = title;
+        TitleText.Text = title;
         MessageText.Text = message;
     }
 

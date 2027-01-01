@@ -7,6 +7,8 @@
   <!-- OAuth token storage uses DPAPI on Windows. BetterOneDrive uses a public client app
        registration with the authorization code + PKCE flow and never embeds a client secret. -->
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <PackageReference Include="SharpCompress" Version="0.51.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
 </Project>

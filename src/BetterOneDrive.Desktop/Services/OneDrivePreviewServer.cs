@@ -30,6 +30,7 @@ internal enum PreviewMediaKind
 internal sealed class OneDrivePreviewServer : IAsyncDisposable
 {
     private const int ChunkSize = 4 * 1024 * 1024;
+    private const long MaxCompleteImageBytes = 256L * 1024 * 1024;
     private readonly IOneDrivePreviewSource _source;
     private readonly string _cacheDirectory;
     private readonly TcpListener _listener;
@@ -83,7 +84,7 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
     public string MediaUrl(string key) => $"{BaseUrl}/media/{key}";
 
     /// <summary>
-    /// 预取：先把第一个对齐分块抓到磁盘，之后查看器的 Range 请求就是这个文件的本地读取。
+    /// 预取整张图片：按 4 MiB 分块把图片完整抓到磁盘，后续原生查看器直接读本地缓存；
     /// 与正常播放共用同一份会话缓存与串行闸门，重复调用不会重复下载。
     /// </summary>
     public async Task PrefetchAsync(FilePreviewRequest request, PreviewMediaKind kind, CancellationToken cancellationToken)
@@ -94,13 +95,179 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
             return;
         }
 
-        var chunkEnd = Math.Min(session.Size - 1, ChunkSize - 1);
-        if (chunkEnd < 0)
+        var last = session.Size - 1;
+        for (long chunkStart = 0; chunkStart <= last; chunkStart += ChunkSize)
         {
-            return;
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunkEnd = Math.Min(last, chunkStart + ChunkSize - 1);
+            await GetChunkAsync(session, chunkStart, chunkEnd, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// 返回可直接交给 Avalonia Bitmap 解码的完整本地图片文件。小图直接复用唯一的分块文件，
+    /// 大图在全部预取分块到齐后再拼接一次；预取完成后这里不会再访问 OneDrive。
+    /// </summary>
+    public async Task<string> GetCompleteImageFileAsync(
+        FilePreviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        var key = Register(request, PreviewMediaKind.Image);
+        if (!_sessions.TryGetValue(key, out var session))
+        {
+            throw new InvalidOperationException("The preview session no longer exists.");
         }
 
-        await GetChunkAsync(session, 0, chunkEnd, cancellationToken).ConfigureAwait(false);
+        var fullPath = Path.Combine(session.CacheDirectory, "complete-image.bin");
+        if (File.Exists(fullPath))
+        {
+            return fullPath;
+        }
+
+        if (session.Size <= 0)
+        {
+            return await DownloadUnknownLengthImageAsync(session, fullPath, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (session.Size > MaxCompleteImageBytes)
+        {
+            throw new InvalidOperationException("图片超过 256 MiB，已停止在线预览。请下载后使用本地图片查看器打开。");
+        }
+
+        var last = session.Size - 1;
+        for (long chunkStart = 0; chunkStart <= last; chunkStart += ChunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunkEnd = Math.Min(last, chunkStart + ChunkSize - 1);
+            var chunkFile = await GetChunkAsync(session, chunkStart, chunkEnd, cancellationToken)
+                .ConfigureAwait(false);
+            if (chunkStart == 0 && chunkEnd == last)
+            {
+                return chunkFile;
+            }
+        }
+
+        await session.ChunkGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (File.Exists(fullPath))
+            {
+                return fullPath;
+            }
+
+            var temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                await using (var output = new FileStream(
+                                 temp,
+                                 FileMode.CreateNew,
+                                 FileAccess.Write,
+                                 FileShare.None,
+                                 81920,
+                                 FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    for (long chunkStart = 0; chunkStart <= last; chunkStart += ChunkSize)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var chunkEnd = Math.Min(last, chunkStart + ChunkSize - 1);
+                        var chunkFile = Path.Combine(
+                            session.CacheDirectory,
+                            $"{chunkStart:D20}-{chunkEnd:D20}.bin");
+                        await using var input = new FileStream(
+                            chunkFile,
+                            FileMode.Open,
+                            FileAccess.Read,
+                            FileShare.ReadWrite,
+                            81920,
+                            FileOptions.Asynchronous | FileOptions.SequentialScan);
+                        await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                File.Move(temp, fullPath, true);
+            }
+            catch
+            {
+                TryDelete(temp);
+                throw;
+            }
+
+            return fullPath;
+        }
+        finally
+        {
+            session.ChunkGate.Release();
+        }
+    }
+
+    private async Task<string> DownloadUnknownLengthImageAsync(
+        PreviewSession session,
+        string fullPath,
+        CancellationToken cancellationToken)
+    {
+        await session.ChunkGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (File.Exists(fullPath))
+            {
+                return fullPath;
+            }
+
+            var temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using var response = await _source.OpenRangeAsync(
+                    session.ItemId,
+                    null,
+                    null,
+                    cancellationToken).ConfigureAwait(false);
+                await using (var output = new FileStream(
+                                 temp,
+                                 FileMode.CreateNew,
+                                 FileAccess.Write,
+                                 FileShare.None,
+                                 81920,
+                                 FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    var buffer = new byte[81920];
+                    long total = 0;
+                    int read;
+                    while ((read = await response.Content.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                    {
+                        total += read;
+                        if (total > MaxCompleteImageBytes)
+                        {
+                            throw new InvalidOperationException("图片超过 256 MiB，已停止在线预览。请下载后使用本地图片查看器打开。");
+                        }
+
+                        await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    }
+
+                    if (total == 0)
+                    {
+                        throw new InvalidDataException("OneDrive returned an empty image.");
+                    }
+
+                    await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                File.Move(temp, fullPath, true);
+            }
+            catch
+            {
+                TryDelete(temp);
+                throw;
+            }
+
+            return fullPath;
+        }
+        finally
+        {
+            session.ChunkGate.Release();
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -678,7 +845,21 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                 }
                 if (content) {
                   content.src = mediaUrl;
-                  content.addEventListener("error", () => { if (status) status.textContent = "无法加载预览"; });
+                  const revealContent = () => {
+                    content.style.opacity = "1";
+                    if (status && kind !== "video") status.textContent = "";
+                  };
+                  const reportContentLoaded = () => {
+                    try { webview?.postMessage("bod-content-loaded"); } catch {}
+                  };
+                  content.addEventListener("load", () => { revealContent(); reportContentLoaded(); });
+                  content.addEventListener("loadeddata", () => { if (kind === "video") { revealContent(); reportContentLoaded(); } });
+                  content.addEventListener("canplay", () => { if (kind === "video") revealContent(); });
+                  content.addEventListener("error", () => {
+                    content.style.opacity = "1";
+                    if (status) status.textContent = "无法加载预览";
+                    try { webview?.postMessage("bod-content-error"); } catch {}
+                  });
                   content.addEventListener("loadedmetadata", () => { if (status && kind === "video") status.textContent = "拖动画面可平移，滚轮可缩放"; });
                 }
                 // 页内切换：主程序把下一张的地址发过来，只换 src 不重建页面，
@@ -696,10 +877,6 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
                     content.style.opacity = "0";
                     window.setTimeout(() => {
                       reset();
-                      content.onload = () => {
-                        content.style.opacity = "1";
-                        if (status) status.textContent = "";
-                      };
                       content.src = message.src;
                     }, 90);
                   };

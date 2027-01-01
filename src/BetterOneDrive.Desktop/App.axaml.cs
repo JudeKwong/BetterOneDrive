@@ -7,8 +7,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using BetterOneDrive.Core.Archives;
 using BetterOneDrive.Core.Auth;
+using BetterOneDrive.Core.Network;
+using BetterOneDrive.Core.Photos;
 using BetterOneDrive.Core.Services;
+using BetterOneDrive.Core.Sync;
 using BetterOneDrive.Core.Web;
 using BetterOneDrive.Desktop.Services;
 using BetterOneDrive.UI.Glass;
@@ -48,12 +52,23 @@ public partial class App : Application
             // 液态玻璃是全局材质开关：设置里关掉时窗口回到自己的不透明外观。
             GlassRuntime.Enabled = initialSettings.LiquidGlass;
 
+            var protector = new DpapiTokenProtector();
             IWebAuthProvider authProvider = OperatingSystem.IsWindows()
                 ? new NativeWebView2AuthProvider(webViewProfile)
                 : new UnavailableWebAuthProvider();
 
-            var tokenStore = new WebTokenStore(paths, new DpapiTokenProtector());
-            var auth = new WebAuthService(authProvider, tokenStore);
+            var tokenStore = new WebTokenStore(paths, protector);
+            var auth = new WebAuthService(
+                authProvider,
+                tokenStore,
+                accountId => OperatingSystem.IsWindows()
+                    ? new NativeWebView2AuthProvider(Path.Combine(paths.DataDirectory, "WebView2-accounts", accountId))
+                    : new UnavailableWebAuthProvider(),
+                accountId => new WebTokenStore(
+                    Path.Combine(paths.DataDirectory, "accounts", "session." + accountId + ".web"),
+                    protector),
+                new AccountCatalogStore(Path.Combine(paths.DataDirectory, "accounts.json")),
+                "Microsoft 账号");
             HttpClient? httpClient = null;
             if (!string.IsNullOrWhiteSpace(initialSettings.ProxyUrl)
                 && Uri.TryCreate(initialSettings.ProxyUrl, UriKind.Absolute, out var proxyUri)
@@ -69,12 +84,25 @@ public partial class App : Application
                 };
             }
 
-            var oneDrive = new OneDriveWebClient(auth, httpClient);
+            var transferState = new TransferStateStore(Path.Combine(paths.DataDirectory, "transfers"));
+            var oneDrive = new OneDriveWebClient(auth, httpClient, transferState);
+            INetworkMonitor networkMonitor = OperatingSystem.IsWindows()
+                ? new WindowsNetworkMonitor()
+                : new SystemNetworkMonitor();
+            IIdleStateProvider idleProvider = OperatingSystem.IsWindows()
+                ? new WindowsIdleProvider()
+                : new AlwaysIdleProvider();
+            var syncHistory = new SyncHistoryStore(Path.Combine(paths.DataDirectory, "sync", "sync.db"));
+            var syncBackups = new SyncBackupStore(Path.Combine(paths.DataDirectory, "sync", "backups"));
             var dialogs = new DesktopUserDialogService();
             var previewCache = new PreviewCacheService(initialSettings.PreviewCacheDirectory);
             IFilePreviewService preview = OperatingSystem.IsWindows()
                 ? new FilePreviewService(oneDrive, previewCache, webViewProfile)
                 : new UnavailableFilePreviewService();
+            var photoStore = new PhotoLibraryStore(paths.PhotoIndexFile);
+            var photoDiskCache = new PhotoThumbnailDiskCache(paths.PhotoThumbnailDirectory, oneDrive);
+            var photoThumbnails = new PhotoThumbnailService(photoDiskCache);
+            var photoViewer = new PhotoViewerService(oneDrive, photoThumbnails, paths.PhotoViewerTempDirectory);
 
             var viewModel = new MainWindowViewModel(
                 settingsStore,
@@ -82,7 +110,17 @@ public partial class App : Application
                 oneDrive,
                 dialogs,
                 preview,
-                previewCache);
+                previewCache,
+                photoStore,
+                oneDrive,
+                photoThumbnails,
+                photoViewer,
+                networkMonitor,
+                idleProvider,
+                syncHistory,
+                syncBackups,
+                new ArchiveService(),
+                OperatingSystem.IsWindows() ? new ShellSyncStateSink() : null);
             if (StartupOptions.UploadPaths.Count > 0)
             {
                 viewModel.QueueStartupUploads(StartupOptions.UploadPaths);
@@ -111,7 +149,12 @@ public partial class App : Application
             GlassDiagnostics.Attach(this, window);
             GlassDiagnostics.OpenSettingsForDiagnostics(
                 window,
-                () => new SettingsWindow(previewCache, initialSettings, viewModel.AppVersion, () => Task.CompletedTask));
+                () => new SettingsWindow(
+                    previewCache,
+                    initialSettings,
+                    viewModel.AppVersion,
+                    () => Task.CompletedTask,
+                    viewModel.PhotoLibrary));
 #endif
         }
 

@@ -25,20 +25,23 @@ internal sealed class SharingWindow : Window
     private readonly TextBlock _status;
     private readonly ComboBox _expiration;
     private readonly TextBox _password;
+    private readonly Action<ShareLink>? _onLinkCreated;
 
-    public SharingWindow(IOneDriveClient client, string itemId, string itemName)
+    public SharingWindow(IOneDriveClient client, string itemId, string itemName, Action<ShareLink>? onLinkCreated = null)
     {
         GlassWindows.Enable(this);
         _client = client;
         _itemId = itemId;
         _itemName = itemName;
+        _onLinkCreated = onLinkCreated;
         Title = "BetterOneDrive — 分享管理";
-        Width = 720;
-        Height = 560;
-        MinWidth = 560;
-        MinHeight = 420;
+        Width = 760;
+        Height = 620;
+        MinWidth = 620;
+        MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = UiTheme.Background;
+        ShowInTaskbar = false;
+        Background = UiTheme.Backdrop;
 
         _expiration = new ComboBox
         {
@@ -46,26 +49,75 @@ internal sealed class SharingWindow : Window
             SelectedIndex = 0,
             Width = 100
         };
-        _password = new TextBox { Watermark = "可选访问密码", Width = 150 };
-        var createView = Button("创建查看链接", async () => await CreateLinkAsync("view", "anonymous"));
-        var createEdit = Button("创建编辑链接", async () => await CreateLinkAsync("edit", "anonymous"));
-        var createOrganization = Button("组织内查看", async () => await CreateLinkAsync("view", "organization"));
-        var copy = Button("复制所选链接", async () => await CopySelectedAsync());
-        var revoke = Button("取消所选权限", async () => await RevokeSelectedAsync());
-        var refresh = Button("刷新", async () => await LoadAsync());
+        _password = new TextBox { Watermark = "可选的访问密码", Width = 190 };
+        var createView = ActionButton("创建查看链接", async () => await CreateLinkAsync("view", "anonymous"), "primary");
+        var createEdit = ActionButton("创建编辑链接", async () => await CreateLinkAsync("edit", "anonymous"), "secondary");
+        var createOrganization = ActionButton("组织内查看", async () => await CreateLinkAsync("view", "organization"), "secondary");
+        var copy = ActionButton("复制所选链接", async () => await CopySelectedAsync(), "secondary");
+        var revoke = ActionButton("取消所选权限", async () => await RevokeSelectedAsync(), "dangerGhost");
+        var refresh = ActionButton("刷新", async () => await LoadAsync(), "secondary");
 
-        var actions = new WrapPanel { Orientation = Orientation.Horizontal, ItemWidth = 150 };
-        actions.Children.Add(new TextBlock { Text = "有效期", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 6, 0), Foreground = UiTheme.Muted });
-        actions.Children.Add(_expiration);
-        actions.Children.Add(_password);
-        actions.Children.Add(createView);
-        actions.Children.Add(createEdit);
-        actions.Children.Add(createOrganization);
-        actions.Children.Add(copy);
-        actions.Children.Add(revoke);
-        actions.Children.Add(refresh);
+        static Control Field(string label, Control control)
+        {
+            control.VerticalAlignment = VerticalAlignment.Center;
+            var group = new StackPanel
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new TextBlock { Text = label, FontSize = 11.5, Foreground = UiTheme.Muted },
+                    control
+                }
+            };
+            return group;
+        }
 
-        _permissionList = new ListBox { ItemsSource = _permissions, Margin = new Thickness(0, 12, 0, 0) };
+        var options = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            Children = { Field("链接有效期", _expiration), Field("访问密码", _password) }
+        };
+        var createRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children = { createView, createEdit, createOrganization }
+        };
+        var createCard = new Border
+        {
+            Classes = { "card" },
+            Padding = new Thickness(16, 14),
+            Child = new StackPanel
+            {
+                Spacing = 12,
+                Children =
+                {
+                    new StackPanel
+                    {
+                        Spacing = 3,
+                        Children =
+                        {
+                            new TextBlock { Text = "创建分享链接", FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
+                            new TextBlock { Text = "链接创建后会自动复制到剪贴板。", FontSize = 11.5, Foreground = UiTheme.Muted, TextWrapping = TextWrapping.Wrap }
+                        }
+                    },
+                    options,
+                    createRow
+                }
+            }
+        };
+
+        _permissionList = new ListBox
+        {
+            ItemsSource = _permissions,
+            Background = UiTheme.Surface,
+            BorderBrush = UiTheme.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(4),
+            MinHeight = 120
+        };
         _permissionList.ItemTemplate = new FuncDataTemplate<PermissionRow>((row, _) =>
             new StackPanel
             {
@@ -86,28 +138,60 @@ internal sealed class SharingWindow : Window
             Margin = new Thickness(0, 10, 0, 0)
         };
 
+        var permissionActions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children = { copy, revoke, refresh }
+        };
+        var permissionHeader = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Margin = new Thickness(0, 18, 0, 8)
+        };
+        permissionHeader.Children.Add(new TextBlock
+        {
+            Text = "当前权限",
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = UiTheme.Text,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        Grid.SetColumn(permissionActions, 1);
+        permissionHeader.Children.Add(permissionActions);
+
         Content = new Grid
         {
-            Margin = new Thickness(26),
+            Margin = new Thickness(26, 24, 26, 20),
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto"),
             Children =
             {
                 new StackPanel
                 {
+                    Spacing = 4,
                     Children =
                     {
-                        new TextBlock { Text = "分享管理", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text },
-                        new TextBlock { Text = itemName, FontSize = 12, Foreground = UiTheme.Muted, Margin = new Thickness(0, 5, 0, 0) }
+                        UiTheme.WindowTitle("分享管理"),
+                        UiTheme.WindowSubtitle(itemName)
                     }
                 },
-                Place(actions, 1),
-                Place(new TextBlock { Text = "当前权限", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = UiTheme.Text, Margin = new Thickness(0, 18, 0, 0) }, 2),
+                Place(createCard, 1),
+                Place(permissionHeader, 2),
                 Place(_permissionList, 3),
                 Place(_status, 4)
             }
         };
+        createCard.Margin = new Thickness(0, 16, 0, 0);
+        _status.Margin = new Thickness(0, 10, 0, 0);
 
         Opened += async (_, _) => await LoadAsync();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape)
+            {
+                Close();
+            }
+        };
     }
 
     private static Control Place(Control control, int row)
@@ -116,9 +200,10 @@ internal sealed class SharingWindow : Window
         return control;
     }
 
-    private static Button Button(string text, Func<Task> action)
+    private static Button ActionButton(string text, Func<Task> action, string styleClass)
     {
-        var button = new Button { Content = text, Padding = new Thickness(12, 6), Margin = new Thickness(0, 8, 8, 0) };
+        var button = new Button { Content = text, MinHeight = 30 };
+        button.Classes.Add(styleClass);
         button.Click += async (_, _) =>
         {
             button.IsEnabled = false;
@@ -165,6 +250,11 @@ internal sealed class SharingWindow : Window
             var password = string.IsNullOrWhiteSpace(_password.Text) ? null : _password.Text.Trim();
             var link = await _client.CreateShareLinkAsync(_itemId, type, scope, expiration, password);
             var url = link.Link?.WebUrl;
+            if (link.Link is not null)
+            {
+                _onLinkCreated?.Invoke(link);
+            }
+
             if (!string.IsNullOrWhiteSpace(url) && Clipboard is { } clipboard)
             {
                 await clipboard.SetTextAsync(url);

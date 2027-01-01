@@ -3,12 +3,16 @@
         x:Class="BetterOneDrive.UI.Views.Dialogs.MessageDialog"
         Width="460" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource PaperBrush}">
-  <Border Padding="24,22" BorderBrush="{DynamicResource PaperBorderBrush}" BorderThickness="1">
+  <Border Padding="26,24" BorderBrush="{DynamicResource PaperBorderBrush}" BorderThickness="1">
     <StackPanel Spacing="18">
-      <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
-        <TextBlock x:Name="MessageText" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}"
-                   TextWrapping="Wrap" LineHeight="19" />
-      </ScrollViewer>
+      <StackPanel Spacing="6">
+        <TextBlock x:Name="TitleText" FontSize="17" FontWeight="SemiBold"
+                   Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+        <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+          <TextBlock x:Name="MessageText" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" LineHeight="20" />
+        </ScrollViewer>
+      </StackPanel>
       <Button Classes="primary" Content="知道了" Click="OnOkClick" IsDefault="True"
               HorizontalAlignment="Right" MinWidth="80" HorizontalContentAlignment="Center" />
     </StackPanel>

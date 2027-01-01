@@ -19,6 +19,12 @@ BetterOneDrive 使用了以下第三方组件。本文件随发布包分发；�
 | Skia | 随 SkiaSharp | BSD 3-Clause | SkiaSharp 原生渲染引擎 | `Skia-BSD-3-Clause.txt` |
 | HarfBuzzSharp | 7.3.0 | MIT | 文本整形（Avalonia 依赖） | `HarfBuzzSharp-LICENSE.txt` |
 | HarfBuzz | 随 HarfBuzzSharp | MIT（Old MIT） | HarfBuzzSharp 原生库 | `HarfBuzz-MIT.txt` |
+| Microsoft.Data.Sqlite / Microsoft.Data.Sqlite.Core | 8.0.10 | MIT | 照片库本机 SQLite 索引 | `Microsoft.Data.Sqlite-LICENSE.txt` |
+| SQLitePCLRaw（bundle_e_sqlite3 / core / provider / lib） | 2.1.6 | Apache-2.0 | Microsoft.Data.Sqlite 的原生 SQLite 绑定与库分发 | `SQLitePCLRaw-LICENSE.txt` |
+| SQLite | 随 SQLitePCLRaw 2.1.6 | Public Domain | 本机照片索引数据库引擎；未修改 | `SQLite-PublicDomain.txt` |
+| SharpCompress | 0.51.0 | MIT | ZIP / RAR / 7Z / TAR 压缩包在线列出与安全解压（“解压到 OneDrive”） | `SharpCompress-LICENSE.txt` |
+| System.Drawing.Common | 8.0.10 | MIT | Windows 桌面壳：区域截图与剪贴板图片读取 | `System.Drawing.Common-LICENSE.txt` |
+| Microsoft.Win32.SystemEvents | 8.0.0 | MIT | System.Drawing.Common 的传递依赖 | `Microsoft.Win32.SystemEvents-LICENSE.txt` |
 | .NET Runtime | 8.0.x | MIT | 自包含运行时 | `dotnet-runtime-LICENSE.txt` |
 
 ## 1.1 液态玻璃材质（源码级移植，随应用分发）
@@ -71,10 +77,13 @@ licenses/
 ├─ LiquidGlass-MIT.txt
 ├─ Microsoft.Web.WebView2-LICENSE.txt
 ├─ Microsoft.Web.WebView2-NOTICE.txt
+├─ Microsoft.Data.Sqlite-LICENSE.txt
 ├─ ProtectedData-LICENSE.txt
 ├─ ScreenBench-LICENSE.txt
 ├─ Skia-BSD-3-Clause.txt
-└─ SkiaSharp-LICENSE.txt
+├─ SkiaSharp-LICENSE.txt
+├─ SQLite-PublicDomain.txt
+└─ SQLitePCLRaw-LICENSE.txt
 ```
 
 如对许可证有疑问，请以各上游项目发布的许可证原文为准。
@@ -84,6 +93,9 @@ licenses/
 - CommunityToolkit.Mvvm: <https://github.com/CommunityToolkit/dotnet/blob/main/License.md>
 - LiquidGlass: <https://github.com/JudeKwong/LiquidGlass>
 - Microsoft.Web.WebView2: <https://www.nuget.org/packages/Microsoft.Web.WebView2>
+- Microsoft.Data.Sqlite: <https://learn.microsoft.com/dotnet/standard/data/sqlite/>
+- SQLitePCLRaw: <https://github.com/ericsink/SQLitePCL.raw>
+- SQLite: <https://www.sqlite.org/copyright.html>
 - SkiaSharp: <https://github.com/mono/SkiaSharp/blob/main/LICENSE.md>
 - HarfBuzzSharp: <https://github.com/mono/SkiaSharp/blob/main/LICENSE.md>
 - Inter: <https://github.com/rsms/inter/blob/master/LICENSE.txt>

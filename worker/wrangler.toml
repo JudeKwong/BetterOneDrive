@@ -1,6 +1,7 @@
 name = "betteronedrive-site"
+main = "index.js"
 compatibility_date = "2026-12-06"
-workers_dev = true
+workers_dev = false
 
 routes = [
   { pattern = "betteronedrive.judekwong.com", custom_domain = true }
@@ -8,5 +9,7 @@ routes = [
 
 [assets]
 directory = "../site"
+binding = "ASSETS"
 html_handling = "auto-trailing-slash"
-not_found_handling = "single-page-application"
+not_found_handling = "404-page"
+run_worker_first = true
