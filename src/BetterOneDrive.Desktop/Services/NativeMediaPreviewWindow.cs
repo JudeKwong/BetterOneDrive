@@ -502,9 +502,12 @@ internal sealed class NativeMediaPreviewWindow
             SetWindowText(_hwnd, BuildTitle(request.FileName));
             UpdateMenuState();
 
+            // In-page navigation swaps an <img> src through the off-screen Image preloader. Video
+            // elements do not fire that preloader's load event, so moving between videos reloads
+            // the viewer page for the new session instead of hanging on the old frame.
             if (_pageReady
                 && kind == _kind
-                && kind is PreviewMediaKind.Image or PreviewMediaKind.Video
+                && kind == PreviewMediaKind.Image
                 && !string.IsNullOrEmpty(mediaUrl))
             {
                 try

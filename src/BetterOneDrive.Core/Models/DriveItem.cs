@@ -46,6 +46,9 @@ public sealed class DriveItem
     [JsonPropertyName("image")]
     public DriveItemImage? Image { get; set; }
 
+    [JsonPropertyName("video")]
+    public DriveItemVideo? Video { get; set; }
+
     [JsonPropertyName("parentReference")]
     public ParentReference? ParentReference { get; set; }
 
@@ -148,6 +151,25 @@ public sealed class DriveItemImage
 
     [JsonPropertyName("height")]
     public int? Height { get; set; }
+}
+
+public sealed class DriveItemVideo
+{
+    /// <summary>Duration in milliseconds, as returned by the OneDrive web/Graph video facet.</summary>
+    [JsonPropertyName("duration")]
+    public long? Duration { get; set; }
+
+    [JsonPropertyName("width")]
+    public int? Width { get; set; }
+
+    [JsonPropertyName("height")]
+    public int? Height { get; set; }
+
+    [JsonPropertyName("bitRate")]
+    public long? BitRate { get; set; }
+
+    [JsonPropertyName("fourCC")]
+    public string? FourCC { get; set; }
 }
 
 public sealed class ParentReference

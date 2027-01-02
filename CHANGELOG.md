@@ -2,6 +2,112 @@
 
 本项目按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的格式记录用户可见变化。日期使用本地时间（Asia/Shanghai）。Beta 版本只保留本地，不上传 GitHub Releases。
 
+## [1.0.9] - 2027-01-03
+
+正式版。在 1.0.8 基础上合并 1.0.9beta1（Android 登录优化）与 1.0.9beta2（照片库 2.0），并补齐 Android、macOS 同版本资产；Windows 为主要功能平台，Android 与 macOS 仍为文件管理基础版。
+
+### 新增
+
+- **照片库 2.0（Windows）**：
+  - 视频与图片统一进入按月时间线，视频显示占位与时长角标，可搜索、收藏、加入相簿；月份标题与图库摘要分别统计照片和视频。
+  - 「视图」新增全部 / 仅照片 / 仅视频筛选并持久化到 `PhotoMediaFilter`；搜索支持相机 make / model 与媒体类型。
+  - 新增「回忆」视图：按本地时区与索引时间生成“那年今日”“往年本月”（与那年今日完全重复时跳过）与“最近 30 天”卡片，点击在灯箱查看该组图片；只含有效图片，不访问网络。
+  - 新增「相似」视图：SkiaSharp 解码已缓存缩略图为 9×8 灰度并计算 64 位 dHash（近纯色跳过），指纹按 `photo_key` 持久化到本机 `photos.db` 的 `photo_fingerprints` 表；严格 / 标准 / 宽松阈值 = 6 / 10 / 14，4 路并发增量补算、进度显示、可暂停，已算指纹保留并复用；只做发现，不提供删除或清理。
+  - 灯箱新增幻灯片：顶部「幻灯片 / 停止幻灯片」按钮与空格键切换，每 4 秒前进一张并循环；手动左右键仍首尾停止。
+  - 图库视频通过本机回环 Range 服务 + 独立媒体播放器按需流式播放，播放列表为当前筛选结果中的同账号视频，支持上一段 / 下一段与在 OneDrive 网页中打开；不整段下载后再播放。
+  - 修复视频切换停在旧画面：`NativeMediaPreviewWindow` 的页内切换只用于图片，视频切换重新加载新会话查看页；`OneDrivePreviewServer` 对 `application/octet-stream` 回退按扩展名解析 Content-Type；视频扩展名列表与 `PhotoImageRules.VideoExtensions` 对齐，且不把 `.ts` / `.mts` 当作视频扩展名（避免误收 TypeScript 源文件，明确的视频 MIME 仍按视频处理）。
+  - 旧照片索引自动迁移：`photos` 表补充 `media_kind` / `duration_ms` 列，并一次性清空 `folders` 的 cTag / eTag，让下一次扫描重新列出每一层目录以发现旧版从未索引的深层视频；图片 eTag 未变时仍只更新路径。
+- **Android 手机版登录优化**：登录直接打开 Microsoft 手机登录端点 `login.live.com/login.srf`（登录后回跳 `onedrive.live.com`），保留 Android WebView 默认手机版 User-Agent；同时扫描 `localStorage` 与 `sessionStorage` 中的 `Identity.OAuth.*` 令牌条目，Cookie 从 `onedrive.live.com`（含末尾斜杠）与 `login.live.com` 读取；登录页增加状态提示、取消按钮与分阶段提示；添加账号 / 退出登录时清理 WebStorage，避免沿用上一账号。
+- **隔离数据目录入口**：`DefaultAppPaths` 支持 `BETTERONEDRIVE_DATA_DIR` 环境变量覆盖，用于隔离冒烟测试与便携运行。
+
+### 变更
+
+- 版本号推进到正式版 `1.0.9`：`Directory.Build.props` 的 `InformationalVersion` 为 `1.0.9`；Android `ApplicationDisplayVersion=1.0.9`、`ApplicationVersion=4`；macOS `VersionPrefix=1.0.9`、`InformationalVersion=1.0.9`；Shell 扩展 `VersionPrefix=1.0.9`。macOS `.app` 的 `Info.plist` 为 `1.0.9`。
+- 照片页文案由“照片 / 张”统一为覆盖视频的“照片与视频 / 项”；`BetterOneDrive.Desktop` 直接引用 `SkiaSharp` 2.88.7（Avalonia.Skia 已解析的同一版本，仅用于 dHash 解码），第三方声明已包含对应条目。
+- 官网更新到正式版 1.0.9：版本号与结构化数据更新，功能网格加入“照片库 2.0”与“视频流式播放”卡片，首页 `sitemap` 更新日期。
+- README、ARCHITECTURE、PUBLISHING、PLATFORMS 同步正式版状态、资产清单与照片库 2.0 架构说明。
+
+### 验证
+
+- `dotnet build BetterOneDrive.sln -c Release`：0 警告 0 错误。
+- Core 单元测试 154/154 通过（含新增 `PhotoLibraryV2Tests` 8 项：视频识别与工厂映射、视频索引与统计、旧库迁移与深层重扫、指纹存取 / 视频排除 / 失效清理、dHash、相似分组与阈值、回忆生成与时区边界）。
+- 进程内 ViewModel 冒烟（临时 harness，验证后已删除）：扫描 9 项（6 图 + 3 视频）、类型筛选与设置持久化、相机与视频名搜索、回忆 3 张卡片与打开序列、相似 2 组 5 张、阈值切换、重新分析复用指纹、组内灯箱序列、视频播放列表 3 段、图片灯箱仅图片序列、选择 / 收藏、外部设置刷新。
+- 隔离数据目录启动冒烟：主窗口 XAML 加载、登录界面就绪、进程响应正常；未接触真实数据目录。
+- Windows：`dotnet publish` win-x64 自包含单文件成功（仅既有 `WebViewAuthBroker` IL3000 提示）；产物 `ProductVersion=1.0.9`。
+- Android：`dotnet publish` net8.0-android34.0 / Release 成功；APK `versionCode=4`、`versionName=1.0.9`，包含 arm64-v8a / armeabi-v7a / x86 / x86_64 四个 ABI；V3 签名证书为 `CN=Android Debug`（SHA-256 `0F6EF5124E081FCEB75959E188650F1EAB7B9B309642E18B45FBAEDD4818C074`），与 1.0.8 / 1.0.9beta1 相同，可覆盖升级；本轮未重新真机安装。
+- macOS：`dotnet build` 与 `dotnet publish -r osx-arm64 / osx-x64 --self-contained true` 均成功；组装 `BetterOneDrive-1.0.9-macos-*.app`（`Contents/MacOS` + `Info.plist`）并压缩，zip 中 `BetterOneDrive.Mac` 保留 `0755` 可执行权限；未签名、未公证，未在 macOS 实机运行验证。
+- 官网：`site/index.html` 更新到 1.0.9（版本引用 3 处全部为 1.0.9，包含“照片库 2.0”与“视频流式播放”卡片），`site/sitemap.xml` 更新；已通过 `npx wrangler@4 deploy` 部署到 Cloudflare Workers（`betteronedrive.judekwong.com`，首次部署 Version ID `23be9ab6-d17f-47d8-8cb7-30de28b350b4`，随后更新 `sitemap.xml` 日期为 2027-01-03，最终 Version ID `e78044e9-8793-43c4-807a-d3cb782008a9`），线上首页与本地 `site/index.html` SHA-256 一致。
+
+### 发布资产（GitHub Release v1.0.9，全部平台）
+
+| 资产 | 平台 | 大小 | SHA-256 |
+| --- | --- | --- | --- |
+| `BetterOneDrive-1.0.9-windows-x64.exe` | Windows x64 单文件 | 55,408,453 字节（52.84 MiB） | `3F21F4EE945A4F948ED894E9B9BACBB870E8CC73D926A61911E7E8D7F45F299E` |
+| `BetterOneDrive-1.0.9-android-universal.apk` | Android 通用 APK（4 ABI） | 26,276,107 字节（25.06 MiB） | `7381A6C5EC97E8FC8B28B225091141883A7DF5B4022139E0B237CC983B021519` |
+| `BetterOneDrive-1.0.9-macos-arm64.zip` | macOS Apple Silicon | 46,068,194 字节（43.93 MiB） | `B2C970D9542B5DBBB8774BCE377761809B2879A4756662D992EE426EA4FC7122` |
+| `BetterOneDrive-1.0.9-macos-x64.zip` | macOS Intel | 47,827,523 字节（45.61 MiB） | `B63D6C7B965931986D82A2590D4C9F89A10C29D0D05E5E46196570CEC664F397` |
+
+本地 `releases/1.0.9/` 仅保留 `BetterOneDrive-1.0.9-windows-x64.exe`、`THIRD-PARTY-NOTICES.md` 与 `licenses/`（21 个文件）；源码与发布产物分离，临时构建目录与测试数据在发布后清理。
+
+### 尚未完成 / 已知限制
+
+- 照片库 2.0 的真实 Microsoft 账号端到端交互（视频在线播放与上一段 / 下一段、相似分析全流程、回忆卡片点击、幻灯片自动切换）未实测，需用户在本机复核；本次发布未对真实账号发起任何写操作。
+- 视频缩略图、时长与可在线播放性取决于 OneDrive 返回的视频 facet / 缩略图与 Edge 解码能力；无法在线解码的格式会在播放器内显示错误，可从窗口菜单转到 OneDrive 网页。回忆视图只包含图片；相似照片只比对可读取缩略图的图片，属于近似发现而非内容识别，且不提供删除。
+- Android 基础版未包含照片库 2.0；1.0.9beta1 在真机 K118 完成了安装、启动与登录页显示冒烟，正式版 APK 未重新真机安装验证。macOS 基础版未在 macOS 实机验证，未签名未公证，不包含照片库 2.0 / 同步 / 多账号 / 分享 / 版本历史 / 液态玻璃等功能。
+- 官网已部署 1.0.9；下载入口指向 GitHub Releases，正式版 `v1.0.9` 发布后 `latest` 即指向 1.0.9（下载链接本身未硬编码版本）。
+
+## [1.0.9beta2] - 2027-01-02
+
+### 新增（照片库 2.0）
+
+- **视频进入图库**：`PhotoImageRules.Classify`（MIME 优先、扩展名兜底）同时识别图片与视频，视频写入 `photos` 表的 `media_kind / duration_ms`；图库时间线显示视频占位与时长角标（未知时长显示“视频”），视频可搜索、收藏、加入相簿；月份标题与图库摘要分别统计照片和视频。扫描仍是只读的 `/drive/root` 递归增量扫描。
+- **类型筛选**：照片页「视图」新增全部 / 照片 / 视频筛选，写入新设置 `PhotoMediaFilter`（默认 `all`，旧 `settings.json` 自动补齐）；搜索范围扩展到相机 make / model 与媒体类型标签。
+- **回忆视图**：照片页新增「回忆」子视图，由本地索引自动生成“那年今日”（往年同月同日，每年一张）、“往年本月”（同月往年；与那年今日完全重复时跳过）与“最近 30 天”卡片；卡片显示封面、标题与数量，点击在灯箱中查看该组图片。只使用有效图片与 `EffectiveDateTime`，按本地时区计算日期，不访问网络。
+- **相似照片发现**：照片页新增「相似」子视图。Desktop 用 SkiaSharp 2.88.7 将已缓存缩略图解码缩放为 9×8 灰度并计算 64 位 dHash（亮度极差 < 8 的近纯色照片跳过）；指纹按 `photo_key` 持久化到本机 `photos.db` 的 `photo_fingerprints` 表，eTag 未变时直接复用。进入视图时 4 路并发增量补算，显示进度，可暂停 / 取消，已计算的指纹会保留；严格 / 标准 / 宽松阈值分别为 6 / 10 / 14（64 位 Hamming 距离），仅显示 ≥ 2 张的组，组内保留输入顺序，组头显示最低相似度。只做发现与灯箱查看，不提供删除或清理，照片库仍只读。
+- **灯箱幻灯片**：统一灯箱顶部新增「幻灯片」按钮，空格键切换；每 4 秒自动切换到下一张，最后一张回到第一张；手动左右方向键仍首尾停止；关闭窗口时停止计时器。缩放、拖动、信息面板与收藏 / 相簿行为不变。
+- **图库视频流式播放**：双击图库中的视频，通过既有 `FilePreviewService` / `OneDrivePreviewServer`（4 MiB 对齐 Range 缓存）与独立 `NativeMediaPreviewWindow` 播放器按需流式播放，不整段下载；播放列表只含当前筛选结果中同一 drive 的视频，支持上一段 / 下一段与在 OneDrive 网页中打开。视频缺失或为 `application/octet-stream` 时按扩展名解析 Content-Type；视频扩展名列表与 `PhotoImageRules.VideoExtensions` 对齐。
+- **修复视频切换停在旧画面**：`NativeMediaPreviewWindow` 的页内切换只用于图片；视频上一段 / 下一段改为重新加载对应会话的查看页，避免视频元素不触发图片预加载 `load` 事件导致画面不更新。
+- **旧库自动迁移**：`PhotoLibraryStore.InitializeAsync` 检测旧 `photos` 表并补充 `media_kind / duration_ms` 列；首次迁移时一次性清空 `folders` 的 `ctag / etag`，让下一次扫描重新列出每一层目录，从而发现旧版从未索引、且可能位于未变化子目录中的视频；图片 eTag 未变仍只更新路径，不重写元数据。
+- **隔离数据目录入口**：`DefaultAppPaths` 支持 `BETTERONEDRIVE_DATA_DIR` 环境变量覆盖，用于本机隔离冒烟测试与便携运行；正常使用仍为 `%LOCALAPPDATA%\BetterOneDrive`。
+
+### 变更
+
+- 照片页文案由“照片 / 张”统一为覆盖视频的“照片与视频 / 项”（图库摘要、计数、选择摘要、收藏与相簿操作提示、空状态与首扫引导）；相簿与回忆卡片使用同一缩略图生命周期管理。
+- `BetterOneDrive.Desktop` 直接引用 `SkiaSharp` 2.88.7（Avalonia.Skia 已解析的同一版本，仅用于 dHash 位图解码），`THIRD-PARTY-NOTICES.md` 已包含对应条目。
+- 版本号推进到 `1.0.9beta2`（`VersionPrefix` 1.0.9）；本轮仅本地迭代，不上传远端，Android / macOS 未包含照片库 2.0。
+
+### 验证
+
+- `dotnet build BetterOneDrive.sln -c Release`：0 警告 0 错误。
+- Core 单元测试 154/154 通过（新增 `PhotoLibraryV2Tests` 8 项：视频识别与工厂映射、视频索引与统计、旧库迁移与深层重扫、指纹存取 / 视频排除 / 失效清理、dHash 位与相似度、相似分组与阈值、回忆生成与时区边界）；原有 146 项保持通过。
+- 进程内 ViewModel 冒烟（临时 harness，验证后已删除）：自动扫描 9 项（6 图 + 3 视频）、全部 / 照片 / 视频筛选与设置持久化、按相机与视频名搜索、回忆 3 张卡片与打开序列、相似分组（2 组 5 张）、阈值切换、重新分析复用指纹、组内灯箱序列、视频播放列表 3 段、图片灯箱仅 6 张图片、选择 / 收藏 / 取消选择、外部设置刷新。
+- 隔离数据目录启动冒烟：`BETTERONEDRIVE_DATA_DIR` 指向 `obj` 下的临时数据目录，主窗口 XAML 加载、登录界面就绪、进程响应正常；未接触用户真实数据目录。
+- `dotnet publish` Windows x64 自包含单文件成功（仅既有 `WebViewAuthBroker` 的 IL3000 提示）。
+- 本地产物：`releases/1.0.9beta2/BetterOneDrive-1.0.9beta2-windows-x64.exe`，55,408,518 字节（52.84 MiB），SHA-256 `28110B53435D803FA364D98E5CCE9411B7090350F7F928AD46991F64DCC26C6F`，ProductVersion `1.0.9beta2`；目录仅含 exe、`THIRD-PARTY-NOTICES.md` 与 `licenses/`（21 个文件）。未上传远端。
+
+### 尚未完成 / 已知限制
+
+- 照片库 2.0 的真实 Microsoft 账号端到端交互（视频在线播放与上一段 / 下一段、相似分析全流程、回忆卡片点击、幻灯片自动切换）未实测，需用户在本机复核；本次未对真实账号发起任何写操作。
+- 视频缩略图、时长与可在线播放性取决于 OneDrive 返回的视频 facet / 缩略图与 Edge 解码能力；无法在线解码的格式会在播放器中显示错误，可从窗口菜单转到 OneDrive 网页。回忆视图只包含图片；相似照片只比对可读取缩略图的图片，属于近似发现而非内容识别，且不提供删除。
+- Android / macOS 基础版未包含照片库 2.0；本地迭代版按规范不上传 GitHub Releases。
+
+## [1.0.9beta1] - 2027-01-01
+
+### 变更（Android 登录优化）
+
+- **手机版 OneDrive 登录**：移除桌面 Edge User-Agent 伪装，保留 Android WebView 默认的手机版 User-Agent；不再打开会落到 OneDrive 营销页的首页，而是直接打开 Microsoft 登录端点 `login.live.com/login.srf`（登录后回跳 `onedrive.live.com`）。真机实测页面已显示 Microsoft 账号登录页（“Sign in to your Microsoft account / Next / Sign-in options”）。
+- **令牌桥兼容手机版**：同时扫描 `localStorage` 与 `sessionStorage` 中的 `Identity.OAuth.*` 条目，优先 `api.onedrive.com` / `onedrive.live.com` 作用域，兼容手机版页面存储键差异；Cookie 从 `onedrive.live.com`（含末尾斜杠）与 `login.live.com` 读取。
+- **登录页体验**：顶部增加状态提示与“取消”按钮；页面加载 / 检测会话 / 加密保存分阶段提示；WebView 禁止缩放控件并使用移动端视口设置。
+- **账号隔离**：添加账号时先清除 CookieManager 与 WebStorage，避免网页自动沿用上一个账号；退出登录时同样清除 WebStorage；正常重新登录仍保留网页会话以便直接恢复。
+- 按新版本规则，正式版 1.0.8 之后的本地迭代版本号为 `1.0.9beta1`；本轮只产出 Android 本地包，不上传远端。
+
+### 验证
+
+- Android Release 构建 0 错误 0 警告。
+- 真机 K118 安装 `BetterOneDrive-1.0.9beta1-android-universal.apk` 成功；启动后自动进入登录页，UI 层级文本确认显示 Microsoft 账号登录页而非 OneDrive 营销首页；无 FATAL EXCEPTION。
+- 产物：`releases/1.0.9beta1/BetterOneDrive-1.0.9beta1-android-universal.apk`，25.02 MB，SHA-256 `BBCD6E2E85F0C608FA21D5794F146E5A194B2892F2EB0489C74B012195D13AA3`。
+- 尚未完成真实账号登录，因此手机版页面完成登录后的令牌桥写入与回跳仍待实测。
+
 ## [1.0.8] - 2027-01-01
 
 ### 新增

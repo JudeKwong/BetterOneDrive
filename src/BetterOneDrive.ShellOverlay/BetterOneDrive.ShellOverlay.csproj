@@ -7,8 +7,8 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>BetterOneDrive.ShellOverlay</RootNamespace>
     <AssemblyName>BetterOneDrive.ShellOverlay</AssemblyName>
-    <VersionPrefix>1.0.8</VersionPrefix>
-    <InformationalVersion>1.0.8</InformationalVersion>
+    <VersionPrefix>1.0.9</VersionPrefix>
+    <InformationalVersion>1.0.9</InformationalVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>

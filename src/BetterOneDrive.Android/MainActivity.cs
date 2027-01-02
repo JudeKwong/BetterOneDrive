@@ -909,6 +909,7 @@ public sealed class MainActivity : Activity
             await _provider.SignOutActiveAsync().ConfigureAwait(true);
             CookieManager.Instance?.RemoveAllCookies(null);
             CookieManager.Instance?.Flush();
+            WebStorage.Instance?.DeleteAllData();
             _items = [];
             _labels.Clear();
             _adapter?.NotifyDataSetChanged();

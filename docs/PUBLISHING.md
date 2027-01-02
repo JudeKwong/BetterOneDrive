@@ -1,7 +1,8 @@
 # 发布说明
 
-> **当前正式版本：1.0.8（2027-01-01 已发布到 GitHub Releases 标签 `v1.0.8`，全平台资产）。** GitHub Release 资产：`BetterOneDrive-1.0.8-windows-x64.exe`（52.82 MB，SHA-256 `7F6A6A04185EB377D67667831AFF0B34874919E14E467A5650451D39B3A312A2`）、`BetterOneDrive-1.0.8-android-universal.apk`（25.02 MB，SHA-256 `4ED1CB46E578A8D041561D0473B640037A00EE15D49FA19EE6AB7B048639F081`）、`BetterOneDrive-1.0.8-macos-arm64.zip`（42.7 MB，SHA-256 `B2EC510CD85E7D6CF87BF2421A2AF10346B69CB46251887683EDE6B0D3D4CED7`）、`BetterOneDrive-1.0.8-macos-x64.zip`（44.3 MB，SHA-256 `97D1C8BE413E32ED30B15E6D1E2CB3F8A9953A14947061E2175AE35DAEDE1940`）。本地 `releases/1.0.8/` 按最小产物规则只保留 Windows x64 单文件、`THIRD-PARTY-NOTICES.md` 与 `licenses/`。发布时 Core 单元测试 146/146 通过，Release 构建 0 警告 0 错误。可选的资源管理器云状态图标扩展 `src/BetterOneDrive.ShellOverlay` 单独构建，不随主单文件发布；通过 `scripts/Register-ShellOverlay.ps1` 按需注册（管理员、需重启 / 重新登录 Explorer），本机未执行注册。`1.0.8beta13`、`1.0.8beta10` 等历史目录保持不变；下文的发布命令与产物记录仍以已打包的 beta10 为示例。
+> **当前正式版本：1.0.9（2027-01-03 已发布到 GitHub Releases 标签 `v1.0.9`，全平台资产）。** 1.0.9 合并 1.0.9beta1（Android 手机版登录优化）与 1.0.9beta2（照片库 2.0）。GitHub Release 资产：`BetterOneDrive-1.0.9-windows-x64.exe`（55,408,453 字节 / 52.84 MiB，SHA-256 `3F21F4EE945A4F948ED894E9B9BACBB870E8CC73D926A61911E7E8D7F45F299E`）、`BetterOneDrive-1.0.9-android-universal.apk`（26,276,107 字节 / 25.06 MiB，SHA-256 `7381A6C5EC97E8FC8B28B225091141883A7DF5B4022139E0B237CC983B021519`）、`BetterOneDrive-1.0.9-macos-arm64.zip`（46,068,194 字节 / 43.93 MiB，SHA-256 `B2C970D9542B5DBBB8774BCE377761809B2879A4756662D992EE426EA4FC7122`）、`BetterOneDrive-1.0.9-macos-x64.zip`（47,827,523 字节 / 45.61 MiB，SHA-256 `B63D6C7B965931986D82A2590D4C9F89A10C29D0D05E5E46196570CEC664F397`）。本地 `releases/1.0.9/` 按最小产物规则只保留 Windows x64 单文件、`THIRD-PARTY-NOTICES.md` 与 `licenses/`（21 个文件）。发布时 Core 单元测试 154/154 通过，Release 构建 0 警告 0 错误，publish 仅有既有 `WebViewAuthBroker` IL3000 提示；官网已部署 1.0.9 到 Cloudflare Workers（最终 Version ID `e78044e9-8793-43c4-807a-d3cb782008a9`）。Android versionCode 4 / versionName 1.0.9，含 4 个 ABI，沿用 `CN=Android Debug` 签名证书（与 1.0.8 / 1.0.9beta1 一致）；macOS 交叉发布 osx-arm64 / osx-x64 并打包 `.app`（`Info.plist` 1.0.9），未签名未公证、未在 Mac 实机验证。
 
+> **上一正式版本：1.0.8（2027-01-01 已发布到 GitHub Releases 标签 `v1.0.8`，全平台资产）。** 资产：Windows `BetterOneDrive-1.0.8-windows-x64.exe`（55,381,607 字节，SHA-256 `7F6A6A04185EB377D67667831AFF0B34874919E14E467A5650451D39B3A312A2`）、Android `BetterOneDrive-1.0.8-android-universal.apk`（26,231,051 字节，SHA-256 `4ED1CB46E578A8D041561D0473B640037A00EE15D49FA19EE6AB7B048639F081`）、macOS `BetterOneDrive-1.0.8-macos-arm64.zip`（44,806,547 字节，SHA-256 `B2EC510CD85E7D6CF87BF2421A2AF10346B69CB46251887683EDE6B0D3D4CED7`）与 `BetterOneDrive-1.0.8-macos-x64.zip`（46,464,620 字节，SHA-256 `97D1C8BE413E32ED30B15E6D1E2CB3F8A9953A14947061E2175AE35DAEDE1940`）。本地迭代 `1.0.9beta1`（Android，仅本地）与 `1.0.9beta2`（Windows，照片库 2.0，仅本地）的目录与 CHANGELOG 记录保持不变；下文命令与产物记录保留 1.0.8beta10 等历史示例。
 ## 1. 版本
 
 ```text
@@ -474,8 +475,8 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 
 - Beta / 迭代版本：**不上传远端**。
 - 正式版本：才上传完整的多平台、多类型资产。
-- 最近已打包的 1.0.8beta10（以及更早的 1.0.8beta9、1.0.8beta6 等历史 Beta）仅保留本地，不上传远端；当前源码迭代版 1.0.8beta12 也仅保留本地；最近正式版 1.0.7 已发布到 GitHub Releases。
-- 官网部署到 Cloudflare Workers 静态站点：https://betteronedrive.JudeKwong.com/
+- 最近正式版 **1.0.9** 已发布到 GitHub Releases（`v1.0.9`，Windows x64 / Android / macOS 全平台资产）；此前正式版 1.0.8 也已发布。所有 Beta（1.0.9beta1、1.0.9beta2 及更早）仅保留本地，不上传远端。
+- 官网部署到 Cloudflare Workers 静态站点：https://betteronedrive.JudeKwong.com/（在 `worker/` 下执行 `npx wrangler@4 deploy`；1.0.9 已部署，最终 Version ID `e78044e9-8793-43c4-807a-d3cb782008a9`）。
 
 ## 11. 版本记录
 
@@ -525,3 +526,7 @@ Remove-Item "$env:TEMP\BetterOneDrive-build" -Recurse -Force -ErrorAction Silent
 | 1.0.8beta10 | 2027-01-01 | Windows x64 | 已本地打包（47,162,980 字节，SHA256 `C180B86824BF9774C0A01C9AC42E5862A9ACD09B1C0C6FE38B93CB863982AE65`）：重构液态玻璃开关，新增 `GlassActivationState` 分离偏好与实际启用；渲染世代修复关闭再开启不重绘、后台旧帧回写；设置页显示真实生效状态；新增 3 项激活策略测试；仅本地，不上传远端 |
 | 1.0.8beta11 | 2027-01-01 | Windows x64 | 仅源码迭代，尚未打包：设置分类重组为外观 / 通用 / 传输 / 通知 / 照片 / 缓存与离线 / 网络与更新 / 关于；30 px 渐变玻璃图标瓷片与 Palette / Bell / Image 新图标；窗口标题随分类更新；仅本地，不上传远端 |
 | 1.0.8beta12 | 2027-01-01 | Windows x64 | 仅源码迭代，尚未打包：删除图片预览的 RenderTransform 渲染路径，改用 Canvas 显式设置缩放后的图片宽高与左上角坐标；合成图片实窗 harness 逐点验证适配、2 倍、15.38 倍与滚动条两端像素；仅本地，不上传远端 |
+| 1.0.8 | 2027-01-01 | Windows x64 / Android / macOS | 1.0.8 正式版：传输续传与校验、网络感知、同步历史与回滚、多账号、空间清理、文件管理与快捷入口；新增 Android / macOS 基础版；发布 GitHub Release v1.0.8（4 项资产） |
+| 1.0.9beta1 | 2027-01-01 | Android | 仅本地 Beta：Android 登录改用手机版 OneDrive / Microsoft 登录页，令牌桥兼容 localStorage / sessionStorage；产物 26,239,243 字节，SHA-256 BBCD6E2E85F0C608FA21D5794F146E5A194B2892F2EB0489C74B012195D13AA3；未上传远端 |
+| 1.0.9beta2 | 2027-01-02 | Windows x64 | 仅本地 Beta：照片库 2.0（视频入图库与流式播放、类型筛选、灯箱幻灯片、回忆、相似照片发现）；Core 测试 154/154；产物 55,408,518 字节，SHA-256 28110B53435D803FA364D98E5CCE9411B7090350F7F928AD46991F64DCC26C6F；未上传远端 |
+| 1.0.9 | 2027-01-03 | Windows x64 / Android / macOS | 1.0.9 正式版：照片库 2.0 + Android 登录优化；Windows 55,408,453 字节、Android 26,276,107 字节（4 ABI、versionCode 4）、macOS arm64 46,068,194 字节 / x64 47,827,523 字节；发布 GitHub Release v1.0.9（4 项资产）并部署官网 1.0.9 |

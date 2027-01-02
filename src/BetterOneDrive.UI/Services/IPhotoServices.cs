@@ -7,6 +7,12 @@ public interface IPhotoThumbnailService : IDisposable
 {
     Task<Bitmap?> LoadThumbnailAsync(PhotoItem photo, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Computes a 64-bit perceptual fingerprint from the same cached thumbnail, or null when the
+    /// thumbnail is unavailable, cannot be decoded, or the picture is too uniform to compare.
+    /// </summary>
+    Task<ulong?> ComputeFingerprintAsync(PhotoItem photo, CancellationToken cancellationToken = default);
+
     Task<PhotoCacheInfo> GetCacheInfoAsync(CancellationToken cancellationToken = default);
 
     Task ClearCacheAsync(CancellationToken cancellationToken = default);
@@ -18,6 +24,17 @@ public interface IPhotoViewerService : IDisposable
 
     Task ShowAsync(
         PhotoItem photo,
+        IReadOnlyList<PhotoItem> sequence,
+        int index,
+        IPhotoViewerHost host,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Opens a video from the photo library in the streaming media player. The sequence is the
+    /// current filtered video list so the player can move to the previous / next video.
+    /// </summary>
+    Task ShowVideoAsync(
+        PhotoItem video,
         IReadOnlyList<PhotoItem> sequence,
         int index,
         IPhotoViewerHost host,

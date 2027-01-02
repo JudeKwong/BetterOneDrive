@@ -691,7 +691,10 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
 
     private static string ResolveContentType(string fileName, string? mimeType)
     {
-        if (!string.IsNullOrWhiteSpace(mimeType))
+        // A generic MIME type must not hide the real media type: Edge decides how to play a
+        // <video> from Content-Type, and OneDrive occasionally reports octet-stream.
+        if (!string.IsNullOrWhiteSpace(mimeType)
+            && !mimeType.StartsWith("application/octet-stream", StringComparison.OrdinalIgnoreCase))
         {
             return mimeType;
         }
@@ -709,6 +712,11 @@ internal sealed class OneDrivePreviewServer : IAsyncDisposable
             ".webm" => "video/webm",
             ".mov" => "video/quicktime",
             ".mkv" => "video/x-matroska",
+            ".avi" => "video/x-msvideo",
+            ".wmv" => "video/x-ms-wmv",
+            ".3gp" => "video/3gpp",
+            ".mpg" or ".mpeg" => "video/mpeg",
+            ".flv" => "video/x-flv",
             ".mp3" => "audio/mpeg",
             ".m4a" => "audio/mp4",
             ".wav" => "audio/wav",

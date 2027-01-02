@@ -48,7 +48,18 @@ public sealed class PhotoItemViewModel : ObservableObject
 
     public string MonthGroupKey => Item.MonthGroupKey;
 
-    public string ToolTipText => Name + "\n" + TimeText + "（" + TimeSourceLabel + "）\n" + FullPathDisplay;
+    public bool IsVideo => Item.IsVideo;
+
+    public string DurationText => Item.DurationText;
+
+    public string MediaKindLabel => Item.MediaKindLabel;
+
+    public string VideoBadgeText => string.IsNullOrEmpty(DurationText) ? "视频" : DurationText;
+
+    public string ToolTipText => IsVideo
+        ? Name + "\n视频" + (string.IsNullOrEmpty(DurationText) ? string.Empty : " · " + DurationText)
+          + "\n" + TimeText + "（" + TimeSourceLabel + "）\n" + FullPathDisplay
+        : Name + "\n" + TimeText + "（" + TimeSourceLabel + "）\n" + FullPathDisplay;
 
     public DateTimeOffset? EffectiveDateTime => Item.EffectiveDateTime;
 
@@ -59,6 +70,10 @@ public sealed class PhotoItemViewModel : ObservableObject
     }
 
     public bool HasThumbnail => _thumbnail is not null;
+
+    public bool ShowImagePlaceholder => !IsVideo && _thumbnail is null;
+
+    public bool ShowVideoPlaceholder => IsVideo && _thumbnail is null;
 
     public bool ThumbnailFailed
     {
@@ -197,6 +212,8 @@ public sealed class PhotoItemViewModel : ObservableObject
         _thumbnail = value;
         OnPropertyChanged(nameof(Thumbnail));
         OnPropertyChanged(nameof(HasThumbnail));
+        OnPropertyChanged(nameof(ShowImagePlaceholder));
+        OnPropertyChanged(nameof(ShowVideoPlaceholder));
         previous?.Dispose();
     }
 }

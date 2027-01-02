@@ -43,6 +43,29 @@ internal sealed class PhotoThumbnailService : IPhotoThumbnailService
         }
     }
 
+    public async Task<ulong?> ComputeFingerprintAsync(PhotoItem photo, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var bytes = await _cache.GetOrFetchAsync(photo, cancellationToken).ConfigureAwait(false);
+            if (bytes is null || bytes.Length == 0)
+            {
+                return null;
+            }
+
+            return PhotoFingerprintDecoder.TryCompute(bytes);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Info("Photo fingerprint failed: " + ex.GetType().Name);
+            return null;
+        }
+    }
+
     public Task<PhotoCacheInfo> GetCacheInfoAsync(CancellationToken cancellationToken = default)
     {
         return _cache.GetInfoAsync(cancellationToken);

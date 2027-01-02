@@ -8,8 +8,8 @@
     <RootNamespace>BetterOneDrive.Mac</RootNamespace>
     <AssemblyName>BetterOneDrive.Mac</AssemblyName>
     <RuntimeIdentifiers>osx-x64;osx-arm64</RuntimeIdentifiers>
-    <VersionPrefix>1.0.8</VersionPrefix>
-    <InformationalVersion>1.0.8</InformationalVersion>
+    <VersionPrefix>1.0.9</VersionPrefix>
+    <InformationalVersion>1.0.9</InformationalVersion>
     <ApplicationTitle>BetterOneDrive</ApplicationTitle>
   </PropertyGroup>
   <ItemGroup>

@@ -6,15 +6,15 @@ using Android.Views;
 using Android.Webkit;
 using Android.Widget;
 using BetterOneDrive.Core.Auth;
-using BetterOneDrive.Core.Services;
 using Java.Interop;
 
 namespace BetterOneDrive.Mobile;
 
 /// <summary>
-/// Microsoft official OneDrive web sign-in in an Android WebView. Once the OneDrive page stores
-/// its web access token in localStorage and has a session cookie, the encrypted session is saved
-/// to app-private storage and the activity finishes successfully.
+/// Microsoft official OneDrive sign-in in the Android WebView. The default mobile User-Agent is
+/// kept so OneDrive serves its mobile web experience. A page bridge watches the page's storage
+/// for the OneDrive web token (desktop or mobile layout) and, once the session cookie is also
+/// present, saves an encrypted session and finishes.
 /// </summary>
 [Activity(
     Name = "BetterOneDrive.Mobile.LoginActivity",
@@ -23,37 +23,62 @@ namespace BetterOneDrive.Mobile;
     ConfigurationChanges = global::Android.Content.PM.ConfigChanges.Orientation | global::Android.Content.PM.ConfigChanges.ScreenSize | global::Android.Content.PM.ConfigChanges.KeyboardHidden)]
 public sealed class LoginActivity : Activity
 {
+    /// <summary>
+    /// Reads the web access token from localStorage or sessionStorage. On the mobile OneDrive
+    /// site the storage key can differ from the desktop value, so any "Identity.OAuth.*" entry
+    /// with a non-empty token value is accepted, preferring OneDrive / api.onedrive.com scopes.
+    /// </summary>
     private const string BridgeScript = """
         (function(){
           if (window.__bodBridge) { return; }
           window.__bodBridge = true;
-          function readToken() {
+          function readFrom(storage) {
             try {
-              for (const k of Object.keys(localStorage)) {
-                if (!k.startsWith('Identity.OAuth.')) continue;
-                if (!k.toLowerCase().includes('https://api.onedrive.com')) continue;
-                const raw = localStorage.getItem(k);
-                if (!raw) continue;
-                const p = JSON.parse(raw);
-                if (p && typeof p.value === 'string' && p.value.length > 0) {
-                  return { token: p.value, expiration: p.expiration || 0 };
-                }
+              if (!storage) { return null; }
+              var fallback = null;
+              var keys = Object.keys(storage);
+              for (var i = 0; i < keys.length; i++) {
+                var k = keys[i];
+                if (k.indexOf('Identity.OAuth.') !== 0) { continue; }
+                var raw = storage.getItem(k);
+                if (!raw) { continue; }
+                var p = null;
+                try { p = JSON.parse(raw); } catch (e) { continue; }
+                if (!p || typeof p.value !== 'string' || p.value.length === 0) { continue; }
+                var item = { token: p.value, expiration: p.expiration || 0 };
+                var kl = k.toLowerCase();
+                if (kl.indexOf('api.onedrive.com') >= 0 || kl.indexOf('onedrive.live.com') >= 0) { return item; }
+                if (!fallback) { fallback = item; }
               }
-            } catch (e) {}
-            return null;
+              return fallback;
+            } catch (e) { return null; }
+          }
+          function readToken() {
+            var t = null;
+            try { t = readFrom(window.localStorage); } catch (e) {}
+            if (!t) { try { t = readFrom(window.sessionStorage); } catch (e) {} }
+            return t;
           }
           function push() {
-            const t = readToken();
+            var t = readToken();
             if (!t) { return; }
             try { BetterOneDriveBridge.postMessage(JSON.stringify(t)); } catch (e) {}
           }
           push();
-          setInterval(push, 900);
+          setInterval(push, 800);
         })();
         """;
 
-    private const string DesktopUserAgent =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0";
+    private static readonly string[] CookieUrls =
+    [
+        "https://onedrive.live.com",
+        "https://onedrive.live.com/",
+        "https://login.live.com"
+    ];
+
+    private const string MobileSignInUrl =
+        "https://login.live.com/login.srf?wa=wsignin1.0&rpsnv=13&rver=7.0.6737.0"
+        + "&wp=MBI_SSL&wreply=https%3A%2F%2Fonedrive.live.com%2F&lc=1033&id=250206";
 
     private TextView? _status;
     private WebView? _webView;
@@ -68,8 +93,20 @@ public sealed class LoginActivity : Activity
         Window?.SetFlags(WindowManagerFlags.KeepScreenOn, WindowManagerFlags.KeepScreenOn);
 
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        _status = new TextView(this) { Text = "请在下方登录 Microsoft 账户。登录完成后会自动返回。" };
-        _status.SetPadding(36, 30, 36, 16);
+        var header = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        header.SetPadding(36, 24, 24, 12);
+        header.SetGravity(GravityFlags.CenterVertical);
+
+        _status = new TextView(this) { Text = "正在打开 OneDrive 手机版登录页…" };
+        header.AddView(_status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1f));
+        var cancel = new Button(this) { Text = "取消", ContentDescription = "取消登录" };
+        cancel.Click += (_, _) =>
+        {
+            SetResult(Result.Canceled);
+            Finish();
+        };
+        header.AddView(cancel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        root.AddView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
 
         _webView = new WebView(this);
         var settings = _webView.Settings;
@@ -78,19 +115,53 @@ public sealed class LoginActivity : Activity
             settings.JavaScriptEnabled = true;
             settings.DomStorageEnabled = true;
             settings.DatabaseEnabled = true;
-            settings.UserAgentString = DesktopUserAgent;
+            settings.LoadWithOverviewMode = true;
+            settings.UseWideViewPort = true;
+            settings.SetSupportZoom(false);
+            settings.BuiltInZoomControls = false;
+            settings.DisplayZoomControls = false;
+            // Do not override UserAgentString: keep Android WebView's default mobile User-Agent
+            // so OneDrive serves the mobile web site and Microsoft's mobile sign-in flow.
         }
 
         CookieManager.Instance?.SetAcceptCookie(true);
         CookieManager.Instance?.SetAcceptThirdPartyCookies(_webView, true);
+
+        if (_addAccount)
+        {
+            // Adding another account must not silently reuse the previous account's web session.
+            CookieManager.Instance?.RemoveAllCookies(null);
+            CookieManager.Instance?.Flush();
+            WebStorage.Instance?.DeleteAllData();
+            _status.Text = "请登录要添加的 Microsoft 账户（已清除上一个网页登录状态）";
+        }
+
         _webView.SetWebViewClient(new LoginWebViewClient(this));
         _webView.AddJavascriptInterface(new AuthBridge(OnTokenPushed), "BetterOneDriveBridge");
-
-        root.AddView(_status, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         root.AddView(_webView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
         SetContentView(root);
 
-        _webView.LoadUrl("https://onedrive.live.com/");
+        // Keep the mobile entry URL: onedrive.live.com serves the responsive mobile experience.
+        // Open Microsoft's sign-in endpoint directly (not the OneDrive marketing landing page);
+        // with the default mobile User-Agent this uses the mobile sign-in flow and returns to
+        // onedrive.live.com afterwards.
+        _webView.LoadUrl(MobileSignInUrl);
+    }
+
+    private void OnPageStarted(WebView? view, string? url, Android.Graphics.Bitmap? favicon)
+    {
+        if (_completed || _saving)
+        {
+            return;
+        }
+
+        RunOnUiThread(() =>
+        {
+            if (_status is not null)
+            {
+                _status.Text = "正在加载登录页…";
+            }
+        });
     }
 
     private void OnPageFinished(WebView? view, string? url)
@@ -100,11 +171,11 @@ public sealed class LoginActivity : Activity
             return;
         }
 
-        _status?.Post(() =>
+        RunOnUiThread(() =>
         {
             if (_status is not null && !_saving)
             {
-                _status.Text = "正在检测 OneDrive 登录会话…";
+                _status.Text = "请在页面中完成登录，正在检测 OneDrive 会话…";
             }
         });
         view?.EvaluateJavascript(BridgeScript, null);
@@ -122,7 +193,17 @@ public sealed class LoginActivity : Activity
             return;
         }
 
-        var cookie = CookieManager.Instance?.GetCookie("https://onedrive.live.com") ?? string.Empty;
+        string? cookie = null;
+        foreach (var url in CookieUrls)
+        {
+            var value = CookieManager.Instance?.GetCookie(url);
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                cookie = value;
+                break;
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(cookie))
         {
             return;
@@ -189,6 +270,12 @@ public sealed class LoginActivity : Activity
         public LoginWebViewClient(LoginActivity owner)
         {
             _owner = owner;
+        }
+
+        public override void OnPageStarted(WebView? view, string? url, Android.Graphics.Bitmap? favicon)
+        {
+            base.OnPageStarted(view, url, favicon);
+            _owner.OnPageStarted(view, url, favicon);
         }
 
         public override void OnPageFinished(WebView? view, string? url)

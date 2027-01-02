@@ -62,6 +62,13 @@ public sealed class PhotoItem
 
     public string? MimeType { get; set; }
 
+    public PhotoMediaKind MediaKind { get; set; } = PhotoMediaKind.Image;
+
+    /// <summary>Video duration in milliseconds when the OneDrive video facet provides it.</summary>
+    public long? DurationMs { get; set; }
+
+    public bool IsVideo => MediaKind == PhotoMediaKind.Video;
+
     public string? WebUrl { get; set; }
 
     public DateTimeOffset? CreatedDateTime { get; set; }
@@ -125,6 +132,25 @@ public sealed class PhotoItem
 
     public string SizeText => FileSizeFormatter.Format(Size);
 
+    /// <summary>Short video duration such as 0:42 or 1:02:03; empty when unknown or for images.</summary>
+    public string DurationText => FormatDuration(DurationMs);
+
+    public string MediaKindLabel => IsVideo ? "视频" : "图片";
+
+    public static string FormatDuration(long? milliseconds)
+    {
+        if (milliseconds is not > 0)
+        {
+            return string.Empty;
+        }
+
+        var total = TimeSpan.FromMilliseconds(milliseconds.Value);
+        var totalHours = (long)total.TotalHours;
+        return totalHours > 0
+            ? $"{totalHours}:{total.Minutes:00}:{total.Seconds:00}"
+            : $"{total.Minutes}:{total.Seconds:00}";
+    }
+
     public string FolderDisplayPath => string.IsNullOrWhiteSpace(FolderPath)
         ? "我的文件"
         : "我的文件\\" + FolderPath.Replace('/', '\\');
@@ -187,6 +213,8 @@ public static class PhotoItemFactory
     {
         var effective = item.Effective;
         var photo = effective.Photo;
+        var video = effective.Video;
+        var mediaKind = PhotoImageRules.Classify(item) ?? PhotoMediaKind.Image;
         var timeSource = PhotoImageRules.DetectTimeSource(effective);
         return new PhotoItem
         {
@@ -200,13 +228,15 @@ public static class PhotoItemFactory
             ETag = effective.ETag,
             CTag = effective.CTag,
             MimeType = effective.MimeType,
+            MediaKind = mediaKind,
+            DurationMs = mediaKind == PhotoMediaKind.Video && video?.Duration is > 0 ? video.Duration : null,
             WebUrl = effective.WebUrl,
             CreatedDateTime = effective.CreatedDateTime,
             LastModifiedDateTime = effective.LastModifiedDateTime,
             TakenDateTime = photo?.TakenDateTime,
             TimeSource = timeSource,
-            Width = Positive(effective.Image?.Width ?? photo?.Width),
-            Height = Positive(effective.Image?.Height ?? photo?.Height),
+            Width = Positive(effective.Image?.Width ?? photo?.Width ?? (mediaKind == PhotoMediaKind.Video ? video?.Width : null)),
+            Height = Positive(effective.Image?.Height ?? photo?.Height ?? (mediaKind == PhotoMediaKind.Video ? video?.Height : null)),
             CameraMake = photo?.CameraMake,
             CameraModel = photo?.CameraModel,
             ExposureText = BuildExposure(photo),

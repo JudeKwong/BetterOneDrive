@@ -69,18 +69,20 @@
         "@id": "https://betteronedrive.judekwong.com/#software",
         "name": "BetterOneDrive",
         "url": "https://betteronedrive.judekwong.com/",
-        "description": "第三方的原生 Windows OneDrive 文件管理器：文件浏览、多选批量操作、预览、传输中心、回收站、分享与文件夹同步。",
+        "description": "第三方的原生 Windows OneDrive 文件管理器与照片库：文件浏览、多选批量操作、预览、传输中心、回收站、分享、文件夹同步与照片库 2.0。",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Windows 10 1809+ / Windows 11 (x64)",
-        "softwareVersion": "1.0.8",
+        "softwareVersion": "1.0.9",
         "downloadUrl": "https://github.com/JudeKwong/BetterOneDrive/releases",
         "codeRepository": "https://github.com/JudeKwong/BetterOneDrive",
         "image": "https://betteronedrive.judekwong.com/assets/og-image.png",
         "screenshot": "https://betteronedrive.judekwong.com/assets/og-image.png",
         "featureList": [
+          "照片库 2.0：视频时间线、幻灯片、回忆与相似照片",
           "多选与批量操作",
           "文件快速预览",
           "传输中心",
+          "视频流式播放",
           "回收站与历史版本",
           "分享管理",
           "文件夹同步"
@@ -157,7 +159,7 @@
   <main id="main">
     <section class="hero container">
       <div class="hero-copy">
-        <p class="eyebrow">Windows 10 / 11 · x64 · 1.0.8</p>
+        <p class="eyebrow">Windows 10 / 11 · x64 · 1.0.9</p>
         <h1>OneDrive。<br><span>现在更像文件管理器。</span></h1>
         <p class="lead">BetterOneDrive 是 OneDrive 的第三方 Windows 客户端。通过 Microsoft 官方页面登录，文件浏览、批量操作、预览、传输、回收站与同步都在原生窗口中完成。</p>
         <div class="hero-actions">
@@ -278,7 +280,14 @@
           <p>预览文本、代码、图片、PDF、音频、视频、Office 文档与 ZIP 内容，缓存可随时清理。</p>
           <div class="file-chips" aria-hidden="true"><span>PDF</span><span>图片</span><span>视频</span><span>文本</span></div>
         </article>
-        <article class="feature">
+        <article class="feature feature-wide">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3 2.2-2.2L19 17"/></svg>
+          </div>
+          <h3>照片库 2.0</h3>
+          <p>照片与视频统一时间线，支持全部 / 仅照片 / 仅视频筛选、灯箱幻灯片、那年今日与往年本月回忆，以及基于本机感知哈希的相似照片发现。只读索引，收藏、相簿与指纹只保存在本机。</p>
+        </article>
+        <article class="feature feature-medium">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/></svg>
           </div>
@@ -298,6 +307,13 @@
           </div>
           <h3>分享管理</h3>
           <p>创建查看、编辑或组织内链接，可设置有效期与密码，并集中管理已有权限。</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5.5 3.5L10 15.5z"/></svg>
+          </div>
+          <h3>视频流式播放</h3>
+          <p>在图库双击视频即可按需流式播放，支持上一段 / 下一段，不整段下载后再看。</p>
         </article>
         <article class="feature feature-full">
           <div class="feature-body">
@@ -346,7 +362,7 @@
     <section id="download" class="section container">
       <div class="download-card">
         <div class="download-copy">
-          <p class="kicker">正式版 1.0.8</p>
+          <p class="kicker">正式版 1.0.9</p>
           <h2>下载 BetterOneDrive</h2>
           <p>Windows 10 1809+ / Windows 11 · x64 · 自包含单文件 · 需要 Microsoft Edge WebView2 Runtime。</p>
         </div>

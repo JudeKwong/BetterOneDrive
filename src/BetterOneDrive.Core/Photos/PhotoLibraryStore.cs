@@ -18,7 +18,7 @@ public sealed class PhotoLibraryStore : IDisposable
         drive_id, item_id, name, parent_folder_id, folder_path, path, size, etag, ctag,
         mime_type, web_url, created_utc, modified_utc, taken_utc, time_source, width, height,
         camera_make, camera_model, exposure_text, f_number, iso, focal_length, orientation,
-        invalid, invalidated_utc, indexed_utc
+        invalid, invalidated_utc, indexed_utc, media_kind, duration_ms
         """;
 
     private const string ScanColumns = """
@@ -93,6 +93,8 @@ public sealed class PhotoLibraryStore : IDisposable
                     invalidated_utc TEXT NULL,
                     last_seen_scan_id TEXT NULL,
                     indexed_utc TEXT NOT NULL,
+                    media_kind INTEGER NOT NULL DEFAULT 0,
+                    duration_ms INTEGER NULL,
                     PRIMARY KEY (drive_id, item_id)
                 );
                 CREATE INDEX IF NOT EXISTS ix_photos_active
@@ -167,9 +169,16 @@ public sealed class PhotoLibraryStore : IDisposable
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS photo_fingerprints (
+                    photo_key TEXT PRIMARY KEY,
+                    etag TEXT NULL,
+                    hash_hex TEXT NOT NULL,
+                    computed_utc TEXT NOT NULL
+                );
                 """;
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             await EnsureScanQueueColumnsAsync(connection, cancellationToken).ConfigureAwait(false);
+            await EnsurePhotoColumnsAsync(connection, cancellationToken).ConfigureAwait(false);
             _initialized = true;
         }
         finally
@@ -246,12 +255,18 @@ public sealed class PhotoLibraryStore : IDisposable
             await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
             var active = await CountAsync(connection, "SELECT COUNT(*) FROM photos WHERE drive_id=$drive AND invalid=0;", driveId, cancellationToken)
                 .ConfigureAwait(false);
+            var activeImages = await CountAsync(connection, "SELECT COUNT(*) FROM photos WHERE drive_id=$drive AND invalid=0 AND media_kind=0;", driveId, cancellationToken)
+                .ConfigureAwait(false);
+            var activeVideos = await CountAsync(connection, "SELECT COUNT(*) FROM photos WHERE drive_id=$drive AND invalid=0 AND media_kind=1;", driveId, cancellationToken)
+                .ConfigureAwait(false);
             var invalid = await CountAsync(connection, "SELECT COUNT(*) FROM photos WHERE drive_id=$drive AND invalid=1;", driveId, cancellationToken)
                 .ConfigureAwait(false);
             var scan = await ReadScanStateAsync(connection, driveId, cancellationToken).ConfigureAwait(false);
             return new PhotoLibraryStatistics
             {
                 ActivePhotos = active,
+                ActiveImages = activeImages,
+                ActiveVideos = activeVideos,
                 InvalidPhotos = invalid,
                 LastCompletedUtc = scan.LastCompletedUtc,
                 Scan = scan
@@ -345,6 +360,99 @@ public sealed class PhotoLibraryStore : IDisposable
             {
                 await SetFavoriteCoreAsync(connection, transaction, photo.Key, favorite, now, cancellationToken)
                     .ConfigureAwait(false);
+            }
+
+            transaction.Commit();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Returns persisted perceptual fingerprints for active images of one drive. Stale rows for
+    /// invalid or missing items are filtered out by the join and never reach the caller.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, PhotoFingerprint>> GetFingerprintsAsync(
+        string driveId,
+        CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            var result = new Dictionary<string, PhotoFingerprint>(StringComparer.Ordinal);
+            await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT f.photo_key, f.etag, f.hash_hex, f.computed_utc
+                FROM photo_fingerprints f
+                JOIN photos p ON p.drive_id || char(31) || p.item_id = f.photo_key
+                WHERE p.drive_id=$drive AND p.invalid=0 AND p.media_kind=0;
+                """;
+            command.Parameters.AddWithValue("$drive", driveId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var hex = reader.GetString(2);
+                if (!ulong.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var hash))
+                {
+                    continue;
+                }
+
+                var key = reader.GetString(0);
+                result[key] = new PhotoFingerprint(
+                    key,
+                    reader.IsDBNull(1) ? null : reader.GetString(1),
+                    hash,
+                    ParseDate(reader.IsDBNull(3) ? null : reader.GetString(3)) ?? DateTimeOffset.MinValue);
+            }
+
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Upserts perceptual fingerprints in one transaction.</summary>
+    public async Task SaveFingerprintsAsync(
+        IReadOnlyList<PhotoFingerprintWrite> fingerprints,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(fingerprints);
+        if (fingerprints.Count == 0)
+        {
+            return;
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            await using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            using var transaction = connection.BeginTransaction();
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO photo_fingerprints (photo_key, etag, hash_hex, computed_utc)
+                VALUES ($key, $etag, $hash, $now)
+                ON CONFLICT(photo_key) DO UPDATE SET
+                    etag=excluded.etag, hash_hex=excluded.hash_hex, computed_utc=excluded.computed_utc;
+                """;
+            var keyParameter = command.Parameters.Add("$key", SqliteType.Text);
+            var etagParameter = command.Parameters.Add("$etag", SqliteType.Text);
+            var hashParameter = command.Parameters.Add("$hash", SqliteType.Text);
+            var nowParameter = command.Parameters.Add("$now", SqliteType.Text);
+            foreach (var fingerprint in fingerprints)
+            {
+                keyParameter.Value = fingerprint.PhotoKey;
+                etagParameter.Value = (object?)fingerprint.ETag ?? DBNull.Value;
+                hashParameter.Value = fingerprint.Hash.ToString("X16", CultureInfo.InvariantCulture);
+                nowParameter.Value = FormatDate(fingerprint.ComputedUtc);
+                await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
             transaction.Commit();
@@ -688,6 +796,23 @@ public sealed class PhotoLibraryStore : IDisposable
                 await photos.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            await using (var fingerprints = connection.CreateCommand())
+            {
+                fingerprints.Transaction = transaction;
+                fingerprints.CommandText = """
+                    DELETE FROM photo_fingerprints
+                    WHERE substr(photo_key, 1, length($prefix)) = $prefix
+                      AND NOT EXISTS (
+                          SELECT 1 FROM photos p
+                          WHERE p.drive_id = $drive AND p.invalid = 0
+                            AND p.drive_id || char(31) || p.item_id = photo_fingerprints.photo_key
+                      );
+                    """;
+                fingerprints.Parameters.AddWithValue("$prefix", prefix);
+                fingerprints.Parameters.AddWithValue("$drive", driveId);
+                await fingerprints.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             transaction.Commit();
             return removed;
         }
@@ -720,6 +845,14 @@ public sealed class PhotoLibraryStore : IDisposable
                 command.CommandText = sql;
                 command.Parameters.AddWithValue("$drive", driveId);
                 await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            await using (var fingerprints = connection.CreateCommand())
+            {
+                fingerprints.Transaction = transaction;
+                fingerprints.CommandText = "DELETE FROM photo_fingerprints WHERE substr(photo_key, 1, length($prefix)) = $prefix;";
+                fingerprints.Parameters.AddWithValue("$prefix", driveId + PhotoKey.Separator);
+                await fingerprints.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
             transaction.Commit();
@@ -1251,7 +1384,7 @@ public sealed class PhotoLibraryStore : IDisposable
                             cancellationToken).ConfigureAwait(false);
                     }
                 }
-                else if (PhotoImageRules.IsImage(item))
+                else if (PhotoImageRules.Classify(item) is not null)
                 {
                     var existing = await ReadPhotoStateAsync(connection, transaction, driveId, effective.Id, cancellationToken)
                         .ConfigureAwait(false);
@@ -1591,6 +1724,55 @@ public sealed class PhotoLibraryStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Photo libraries created before 2.0 only index images. Adding media_kind / duration_ms is
+    /// an in-place migration; cached folder signatures are cleared once so the next scan lists
+    /// children again and picks up videos that unchanged-root / unchanged-subtree fast paths
+    /// would otherwise skip. Existing image rows keep media_kind = 0 (Image) without a rewrite.
+    /// </summary>
+    private static async Task EnsurePhotoColumnsAsync(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "PRAGMA table_info(photos);";
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                columns.Add(reader.GetString(1));
+            }
+        }
+
+        var migrated = false;
+        if (!columns.Contains("media_kind"))
+        {
+            await using var addMediaKind = connection.CreateCommand();
+            addMediaKind.CommandText = "ALTER TABLE photos ADD COLUMN media_kind INTEGER NOT NULL DEFAULT 0;";
+            await addMediaKind.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            migrated = true;
+        }
+
+        if (!columns.Contains("duration_ms"))
+        {
+            await using var addDuration = connection.CreateCommand();
+            addDuration.CommandText = "ALTER TABLE photos ADD COLUMN duration_ms INTEGER NULL;";
+            await addDuration.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (migrated)
+        {
+            // Videos were never indexed before 2.0. Clearing every cached folder signature makes
+            // the next scan list each folder's children again (an unchanged subfolder cTag would
+            // otherwise skip its whole subtree and hide videos inside it). Image rows keep their
+            // eTags, so unchanged image metadata is still not rewritten.
+            await using var invalidateFolders = connection.CreateCommand();
+            invalidateFolders.CommandText = "UPDATE folders SET ctag=NULL, etag=NULL;";
+            await invalidateFolders.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken cancellationToken)
     {
         var connection = new SqliteConnection(_connectionString);
@@ -1782,7 +1964,9 @@ public sealed class PhotoLibraryStore : IDisposable
             Orientation = reader.IsDBNull(23) ? null : reader.GetInt32(23),
             IsInvalid = reader.GetInt32(24) != 0,
             InvalidatedAt = ParseDate(reader.IsDBNull(25) ? null : reader.GetString(25)),
-            IndexedAt = ParseDate(reader.IsDBNull(26) ? null : reader.GetString(26)) ?? DateTimeOffset.MinValue
+            IndexedAt = ParseDate(reader.IsDBNull(26) ? null : reader.GetString(26)) ?? DateTimeOffset.MinValue,
+            MediaKind = reader.IsDBNull(27) ? PhotoMediaKind.Image : (PhotoMediaKind)reader.GetInt32(27),
+            DurationMs = reader.IsDBNull(28) ? null : reader.GetInt64(28)
         };
     }
 
@@ -1800,12 +1984,12 @@ public sealed class PhotoLibraryStore : IDisposable
                 drive_id, item_id, name, parent_folder_id, folder_path, path, size, etag, ctag,
                 mime_type, web_url, created_utc, modified_utc, taken_utc, time_source, width, height,
                 camera_make, camera_model, exposure_text, f_number, iso, focal_length, orientation,
-                invalid, invalidated_utc, last_seen_scan_id, indexed_utc
+                invalid, invalidated_utc, last_seen_scan_id, indexed_utc, media_kind, duration_ms
             ) VALUES (
                 $drive, $item, $name, $folder, $folderPath, $path, $size, $etag, $ctag,
                 $mime, $web, $created, $modified, $taken, $source, $width, $height,
                 $make, $model, $exposure, $fnumber, $iso, $focal, $orientation,
-                0, NULL, $scan, $indexed
+                0, NULL, $scan, $indexed, $mediaKind, $duration
             )
             ON CONFLICT(drive_id, item_id) DO UPDATE SET
                 name=excluded.name, parent_folder_id=excluded.parent_folder_id,
@@ -1818,7 +2002,8 @@ public sealed class PhotoLibraryStore : IDisposable
                 exposure_text=excluded.exposure_text, f_number=excluded.f_number,
                 iso=excluded.iso, focal_length=excluded.focal_length, orientation=excluded.orientation,
                 invalid=0, invalidated_utc=NULL, last_seen_scan_id=excluded.last_seen_scan_id,
-                indexed_utc=excluded.indexed_utc;
+                indexed_utc=excluded.indexed_utc, media_kind=excluded.media_kind,
+                duration_ms=excluded.duration_ms;
             """;
         command.Parameters.AddWithValue("$drive", photo.DriveId);
         command.Parameters.AddWithValue("$item", photo.ItemId);
@@ -1846,6 +2031,8 @@ public sealed class PhotoLibraryStore : IDisposable
         command.Parameters.AddWithValue("$orientation", photo.Orientation.HasValue ? (object)photo.Orientation.Value : DBNull.Value);
         command.Parameters.AddWithValue("$scan", scanId);
         command.Parameters.AddWithValue("$indexed", FormatDate(photo.IndexedAt));
+        command.Parameters.AddWithValue("$mediaKind", (int)photo.MediaKind);
+        command.Parameters.AddWithValue("$duration", photo.DurationMs.HasValue ? (object)photo.DurationMs.Value : DBNull.Value);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

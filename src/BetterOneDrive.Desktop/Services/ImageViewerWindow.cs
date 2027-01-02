@@ -31,6 +31,7 @@ internal sealed class ImageViewerWindow : Window
 {
     private static readonly Cursor PanCursor = new(StandardCursorType.SizeAll);
     private static readonly Cursor ArrowCursor = new(StandardCursorType.Arrow);
+    private static readonly TimeSpan SlideshowInterval = TimeSpan.FromSeconds(4);
 
     private readonly IReadOnlyList<ImageViewerItem> _items;
     private readonly IPhotoViewerHost? _photoHost;
@@ -51,6 +52,7 @@ internal sealed class ImageViewerWindow : Window
     private readonly Border _infoPanel;
     private readonly Button _favoriteButton;
     private readonly Button _albumButton;
+    private readonly Button _slideshowButton;
     private readonly Button _infoButton;
     private readonly Button _openButton;
     private readonly Button _copyPathButton;
@@ -64,6 +66,8 @@ internal sealed class ImageViewerWindow : Window
     private readonly ScrollBar _hScrollbar;
     private readonly ScrollBar _vScrollbar;
     private readonly DispatcherTimer _panInertiaTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    private readonly DispatcherTimer _slideshowTimer = new() { Interval = SlideshowInterval };
+    private bool _slideshowPlaying;
     private Bitmap? _displayedImage;
     private CancellationTokenSource? _loadCts;
     private int _generation;
@@ -144,10 +148,12 @@ internal sealed class ImageViewerWindow : Window
 
         _favoriteButton = CreateTextLightboxButton("收藏", "收藏或取消收藏（仅保存在本机）");
         _albumButton = CreateTextLightboxButton("加入相簿", "加入一个只保存在本机的相簿");
+        _slideshowButton = CreateTextLightboxButton("幻灯片", "自动播放当前序列（空格）");
         _infoButton = CreateTextLightboxButton("信息", "显示或隐藏详细信息");
         _openButton = CreateTextLightboxButton("OneDrive", "在 OneDrive 网页中打开");
         _favoriteButton.Click += OnFavoriteClick;
         _albumButton.Click += OnAlbumClick;
+        _slideshowButton.Click += (_, _) => ToggleSlideshow();
         _infoButton.Click += (_, _) => ToggleInfo();
         _openButton.Click += (_, _) => OpenInOneDrive();
         var actions = new StackPanel
@@ -156,7 +162,7 @@ internal sealed class ImageViewerWindow : Window
             Spacing = 4,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(12, 0, 0, 0),
-            Children = { _favoriteButton, _albumButton, _infoButton, _openButton }
+            Children = { _favoriteButton, _albumButton, _slideshowButton, _infoButton, _openButton }
         };
 
         var topGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -189,7 +195,7 @@ internal sealed class ImageViewerWindow : Window
         _infoText.Classes.Add("lightboxBody");
         var infoHint = new TextBlock
         {
-            Text = "滚轮以指针为中心缩放 · 拖动平移 · 双击放大或适应 · ← → 切换 · Esc 关闭",
+            Text = "滚轮以指针为中心缩放 · 拖动平移 · 双击放大或适应 · ← → 切换 · 空格 幻灯片 · Esc 关闭",
             TextWrapping = TextWrapping.Wrap
         };
         infoHint.Classes.Add("lightboxMuted");
@@ -382,6 +388,7 @@ internal sealed class ImageViewerWindow : Window
         _stage.DoubleTapped += OnStageDoubleTapped;
         _stage.SizeChanged += (_, _) => OnStageSizeChanged();
         _panInertiaTimer.Tick += OnPanInertiaTick;
+        _slideshowTimer.Tick += OnSlideshowTick;
         Content = _stage;
 
         Opened += (_, _) =>
@@ -395,6 +402,8 @@ internal sealed class ImageViewerWindow : Window
             _loadCts?.Cancel();
             _loadCts?.Dispose();
             _loadCts = null;
+            _slideshowPlaying = false;
+            _slideshowTimer.Stop();
             StopPanInertia();
             SetDisplayedImage(null);
         };
@@ -572,9 +581,48 @@ internal sealed class ImageViewerWindow : Window
         _openButton.IsVisible = item.OpenInOneDrive is not null;
         _copyPathButton.IsVisible = item.CopyPath is not null;
         _copyLinkButton.IsVisible = item.CopyLink is not null;
+        _slideshowButton.Content = _slideshowPlaying ? "停止幻灯片" : "幻灯片";
+        ToolTip.SetTip(_slideshowButton, _slideshowPlaying ? "停止自动播放（空格）" : "自动播放当前序列（空格）");
         _infoText.Text = item.InfoText;
         _infoButton.Content = _infoVisible ? "隐藏信息" : "信息";
         UpdateNextButtonMargin();
+    }
+
+    private void ToggleSlideshow()
+    {
+        _slideshowPlaying = !_slideshowPlaying;
+        if (_slideshowPlaying)
+        {
+            _slideshowTimer.Interval = SlideshowInterval;
+            _slideshowTimer.Start();
+        }
+        else
+        {
+            _slideshowTimer.Stop();
+        }
+
+        UpdateChrome(Current);
+    }
+
+    private void OnSlideshowTick(object? sender, EventArgs e)
+    {
+        if (!_slideshowPlaying)
+        {
+            _slideshowTimer.Stop();
+            return;
+        }
+
+        if (_items.Count <= 1)
+        {
+            // A single image stays on screen; keep the timer alive so a later navigation
+            // (for example after opening a new sequence) continues the slideshow.
+            return;
+        }
+
+        // Slideshow wraps around; manual navigation above still stops at the ends.
+        _index = (_index + 1) % _items.Count;
+        _ = LoadCurrentAsync();
+        UpdateChrome(Current);
     }
 
     private void UpdateNextButtonMargin()
@@ -886,6 +934,10 @@ internal sealed class ImageViewerWindow : Window
                 break;
             case Key.I:
                 ToggleInfo();
+                e.Handled = true;
+                break;
+            case Key.Space:
+                ToggleSlideshow();
                 e.Handled = true;
                 break;
         }

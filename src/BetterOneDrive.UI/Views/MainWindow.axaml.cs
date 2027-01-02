@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private bool _taskbarTried;
     private readonly ConditionalWeakTable<Control, PhotoItemViewModel> _attachedPhotoCells = new();
     private readonly ConditionalWeakTable<Control, PhotoAlbumViewModel> _attachedAlbumCards = new();
+    private readonly ConditionalWeakTable<Control, PhotoMemoryViewModel> _attachedMemoryCards = new();
 
     public MainWindow()
     {
@@ -423,6 +424,55 @@ public partial class MainWindow : Window
         if (control.GetVisualRoot() is not null && control.DataContext is PhotoAlbumViewModel current)
         {
             _attachedAlbumCards.Add(control, current);
+            current.Cover?.AttachThumbnail();
+        }
+    }
+
+    private void OnMemoryCardClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PhotoMemoryViewModel memory } && ViewModel is { } viewModel)
+        {
+            viewModel.PhotoLibrary.OpenMemoryCommand.Execute(memory);
+        }
+    }
+
+    private void OnMemoryCardAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is not Control control || control.DataContext is not PhotoMemoryViewModel memory)
+        {
+            return;
+        }
+
+        _attachedMemoryCards.Remove(control);
+        _attachedMemoryCards.Add(control, memory);
+        memory.Cover?.AttachThumbnail();
+    }
+
+    private void OnMemoryCardDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control control && _attachedMemoryCards.TryGetValue(control, out var memory))
+        {
+            _attachedMemoryCards.Remove(control);
+            memory.Cover?.DetachThumbnail();
+        }
+    }
+
+    private void OnMemoryCardDataContextChanged(object? sender, EventArgs e)
+    {
+        if (sender is not Control control)
+        {
+            return;
+        }
+
+        if (_attachedMemoryCards.TryGetValue(control, out var previous))
+        {
+            _attachedMemoryCards.Remove(control);
+            previous.Cover?.DetachThumbnail();
+        }
+
+        if (control.GetVisualRoot() is not null && control.DataContext is PhotoMemoryViewModel current)
+        {
+            _attachedMemoryCards.Add(control, current);
             current.Cover?.AttachThumbnail();
         }
     }

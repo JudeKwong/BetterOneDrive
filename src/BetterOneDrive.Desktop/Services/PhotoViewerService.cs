@@ -26,6 +26,7 @@ internal sealed class PhotoViewerService : IPhotoViewerService
 {
     private readonly IOneDriveClient _client;
     private readonly IPhotoThumbnailService _thumbnails;
+    private readonly IFilePreviewService _previews;
     private readonly string _tempRoot;
     private readonly string _sessionDirectory;
     private ImageViewerWindow? _window;
@@ -34,10 +35,12 @@ internal sealed class PhotoViewerService : IPhotoViewerService
     public PhotoViewerService(
         IOneDriveClient client,
         IPhotoThumbnailService thumbnails,
-        string tempRoot)
+        string tempRoot,
+        IFilePreviewService previews)
     {
         _client = client;
         _thumbnails = thumbnails;
+        _previews = previews;
         _tempRoot = Path.GetFullPath(tempRoot);
         _sessionDirectory = Path.Combine(
             _tempRoot,
@@ -118,6 +121,62 @@ internal sealed class PhotoViewerService : IPhotoViewerService
             _window = null;
             TryDeleteDirectory(_sessionDirectory);
         }
+    }
+
+    /// <summary>
+    /// Videos reuse the existing streaming media window (loopback Range server + WebView2
+    /// player) instead of downloading the whole file first. Only videos of the same drive
+    /// stay in the playlist; images remain in the native lightbox.
+    /// </summary>
+    public async Task ShowVideoAsync(
+        PhotoItem video,
+        IReadOnlyList<PhotoItem> sequence,
+        int index,
+        IPhotoViewerHost host,
+        CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(nameof(PhotoViewerService));
+        }
+
+        if (!_previews.IsAvailable)
+        {
+            throw new InvalidOperationException("当前平台尚未实现视频播放，请在 OneDrive 网页中打开。");
+        }
+
+        var videos = new List<PhotoItem>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var candidate in sequence ?? [])
+        {
+            if (candidate is null
+                || !candidate.IsVideo
+                || !string.Equals(candidate.DriveId, video.DriveId, StringComparison.Ordinal)
+                || !seen.Add(candidate.Key))
+            {
+                continue;
+            }
+
+            videos.Add(candidate);
+        }
+
+        var requestedIndex = videos.FindIndex(candidate => string.Equals(candidate.Key, video.Key, StringComparison.Ordinal));
+        if (requestedIndex < 0)
+        {
+            requestedIndex = Math.Clamp(index < 0 ? 0 : index, 0, videos.Count);
+            videos.Insert(requestedIndex, video);
+        }
+
+        var requests = videos
+            .Select(candidate => new FilePreviewRequest(
+                candidate.ItemId,
+                candidate.Name,
+                candidate.Size,
+                candidate.MimeType,
+                candidate.WebUrl))
+            .ToList();
+        await _previews.ShowAsync(requests[requestedIndex], requests, requestedIndex, cancellationToken)
+            .ConfigureAwait(true);
     }
 
     public void Dispose()

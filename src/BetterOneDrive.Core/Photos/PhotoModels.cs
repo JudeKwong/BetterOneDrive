@@ -2,6 +2,13 @@ using BetterOneDrive.Core.Models;
 
 namespace BetterOneDrive.Core.Photos;
 
+/// <summary>Media recognised by the photo library. Stored as the photos.media_kind column.</summary>
+public enum PhotoMediaKind
+{
+    Image = 0,
+    Video = 1
+}
+
 public enum PhotoScanStatus
 {
     Never = 0,
@@ -75,7 +82,12 @@ public sealed record PhotoScanResult(
 
 public sealed class PhotoLibraryStatistics
 {
+    /// <summary>Active images plus active videos.</summary>
     public int ActivePhotos { get; init; }
+
+    public int ActiveImages { get; init; }
+
+    public int ActiveVideos { get; init; }
 
     public int InvalidPhotos { get; init; }
 

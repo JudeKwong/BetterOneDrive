@@ -39,7 +39,10 @@ internal sealed class FilePreviewService : IFilePreviewService, IDisposable
 
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".wmv"
+        // Keep in sync with PhotoImageRules.VideoExtensions so every indexed video can reach
+        // the streaming player. Formats Edge cannot decode show the player's error and can
+        // still be opened in OneDrive from the window menu.
+        ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".wmv", ".3gp", ".mpg", ".mpeg", ".flv"
     };
 
     private static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)

@@ -1,6 +1,6 @@
 # 架构说明
 
-BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.8 在 1.0.7 的 **浏览器 Cookie 登录 + 原生文件管理** 之上新增只读 OneDrive 照片库（beta4 完成 OneDrive Photos 风格界面，beta5 重写统一图片灯箱查看器，beta6 加入覆盖滚动条 / 惯性，beta7 统一可访问性与官网，beta8 用归一化视口中心重构缩放 / 平移，beta9 采用自然融合 Liquid Glass 完整重构桌面与官网 UI，beta10 以独立激活策略与渲染世代重构玻璃开关，beta11 重组设置信息架构与侧栏图标，beta12 以 Canvas 显式布局重写图片预览渲染层，beta13 加入传输续传与校验、网络感知、同步历史回滚、多账号及空间 / 效率 / 快捷入口功能）：
+BetterOneDrive 采用“跨平台 Core + Avalonia UI + 平台壳”的分层结构。当前 1.0.9 在 1.0.8 基础上把 Windows 照片库升级为只读「照片库 2.0」（视频时间线、类型筛选、灯箱幻灯片、回忆、相似照片发现，详见 5.2 的“照片库 2.0（1.0.9）”小节），并优化 Android 手机版登录与令牌桥；1.0.8 的只读 OneDrive 照片库（beta4 完成 OneDrive Photos 风格界面，beta5 重写统一图片灯箱查看器，beta6 加入覆盖滚动条 / 惯性，beta7 统一可访问性与官网，beta8 用归一化视口中心重构缩放 / 平移，beta9 采用自然融合 Liquid Glass 完整重构桌面与官网 UI，beta10 以独立激活策略与渲染世代重构玻璃开关，beta11 重组设置信息架构与侧栏图标，beta12 以 Canvas 显式布局重写图片预览渲染层，beta13 加入传输续传与校验、网络感知、同步历史回滚、多账号及空间 / 效率 / 快捷入口功能）与文件管理能力保持不变：
 
 - Windows 平台壳用内嵌 Microsoft Edge WebView2 打开 **Microsoft 官方 OneDrive 登录页**。
 - 登录成功后，从官方页面读取其 `Identity.OAuth` 网页令牌及 `onedrive.live.com` Cookie。
@@ -151,15 +151,15 @@ PDF/音频/视频预览的 WebView2 使用本次会话目录下的 `WebView2` Pr
 
 ## 5.2 OneDrive 照片库（只读）
 
-照片库是主窗口侧栏的「照片」入口（位于「我的文件」之后、「回收站」之前），不是独立应用，也不替代现有文件管理。它的唯一远端来源是当前登录 OneDrive 账号自己的 `/drive/root` 文件树，第一版只读。
+照片库是主窗口侧栏的「照片」入口（位于「我的文件」之后、「回收站」之前），不是独立应用，也不替代现有文件管理。它的唯一远端来源是当前登录 OneDrive 账号自己的 `/drive/root` 文件树。1.0.8 首版只读、只索引图片；**1.0.9 升级为照片库 2.0**：图片与视频统一时间线、类型筛选、灯箱幻灯片、回忆与相似照片发现，**仍保持只读**（不删除、不移动、不修改、不上传）。
 
 ### 分层
 
 | 层 | 主要组件 | 职责 |
 | --- | --- | --- |
-| Core | `Photos/PhotoImageRules.cs`、`PhotoItem.cs`、`PhotoLibraryStore.cs`、`PhotoLibraryScanner.cs`、`PhotoThumbnailDiskCache.cs` | 图片识别（MIME 优先、扩展名兜底、视频拒绝）、时间回退、`driveId + itemId` 主键的 SQLite 索引、收藏 / 相簿、分页与断点、增量跳过、失效标记 / 清理、429 Retry-After 退避、有界缩略图缓存；不依赖 Avalonia |
-| UI | `PhotoLibraryViewModel`、`PhotoItemViewModel`、`PhotoGridRow`、`PhotoAlbumViewModel` 与 `MainWindow.axaml` 照片页 | OneDrive Photos 风格圆角方形缩略图流与月份标题、胶囊工具栏、独立「视图」菜单（大小 / 排序）、虚拟化行网格、多选与批量操作、扫描状态与空 / 错误状态、查看器宿主接口、设置服务接口 |
-| Desktop | `PhotoThumbnailService`、`PhotoViewerService`、`ImageViewerWindow`、`ImageViewerModels`、`PhotoAlbumPickerWindow`、`SettingsWindow` 照片页 | Avalonia 位图解码、按需原图下载与临时目录、统一灯箱查看器（照片与文件预览共用）、缩略图回退提示、相簿选择与照片设置 UI |
+| Core | `Photos/PhotoImageRules.cs`、`PhotoItem.cs`、`PhotoLibraryStore.cs`、`PhotoLibraryScanner.cs`、`PhotoThumbnailDiskCache.cs`、`PhotoMemories.cs`、`PhotoFingerprint.cs` | 媒体识别（MIME 优先、扩展名兜底：图片 + 视频）、视频时长 / 尺寸、时间回退、`driveId + itemId` 主键的 SQLite 索引、收藏 / 相簿、分页与断点、增量跳过、失效标记 / 清理、429 Retry-After 退避、有界缩略图缓存；回忆生成、64 位 dHash 与相似分组纯函数；不依赖 Avalonia |
+| UI | `PhotoLibraryViewModel`、`PhotoItemViewModel`、`PhotoGridRow`、`PhotoAlbumViewModel`、`PhotoMemoryViewModel` 与 `MainWindow.axaml` 照片页 | OneDrive Photos 风格圆角方形缩略图流与月份标题、胶囊工具栏、独立「视图」菜单（大小 / 排序 / 类型）、虚拟化行网格、视频角标与时长、全部 / 仅照片 / 仅视频筛选、回忆卡片、相似组与阈值 / 进度 / 暂停、多选与批量操作、扫描状态与空 / 错误状态、查看器宿主接口、设置服务接口 |
+| Desktop | `PhotoThumbnailService`、`PhotoFingerprintDecoder`、`PhotoViewerService`、`ImageViewerWindow`、`ImageViewerModels`、`PhotoAlbumPickerWindow`、`SettingsWindow` 照片页、`FilePreviewService` / `OneDrivePreviewServer` / `NativeMediaPreviewWindow` | Avalonia 位图解码、按需原图下载与临时目录、统一灯箱查看器（照片与文件预览共用，含幻灯片）、缩略图回退提示、SkiaSharp 解码缩略图为 9×8 灰度供 dHash、视频经流式媒体窗口播放、相簿选择与照片设置 UI |
 
 `App` 复用 `DefaultAppPaths` / `SettingsStore`，创建 `PhotoLibraryStore`（`photos/photos.db`）、`PhotoThumbnailDiskCache`（`photos/thumbs`）与 `PhotoViewerService`（`photos/viewer-tmp`），并将同一 `OneDriveWebClient` 的只读照片源接口同时交给扫描器与缩略图缓存。
 
@@ -169,10 +169,10 @@ PDF/音频/视频预览的 WebView2 使用本次会话目录下的 `WebView2` Pr
 
 ### 扫描与增量
 
-- 扫描器只从 `/drive/root` 开始 BFS；忽略 `remoteItem` 共享快捷方式和 `parentReference.driveId` 不属于当前 driveId 的项目，不读取回收站或 `sharedWithMe`。非图片忽略；MIME `image/*` 优先，图片扩展名兜底（jpg / jpeg / png / webp / bmp / gif / tif / tiff / heic / heif），`video/*` 明确拒绝。
+- 扫描器只从 `/drive/root` 开始 BFS；忽略 `remoteItem` 共享快捷方式和 `parentReference.driveId` 不属于当前 driveId 的项目，不读取回收站或 `sharedWithMe`。非媒体忽略；`PhotoImageRules.Classify` 先看 MIME（`image/*` → 图片，`video/*` → 视频，MIME 优先于扩展名），MIME 缺失或为通用类型时再按扩展名兜底：图片 jpg / jpeg / png / webp / bmp / gif / tif / tiff / heic / heif，视频 mp4 / m4v / mov / webm / mkv / avi / wmv / 3gp / mpg / mpeg / flv（不把 .ts / .mts 当作视频扩展名，避免误收 TypeScript 源文件；明确的 video/mp2t 等 MIME 仍按视频处理）。
 - 子项按 `@odata.nextLink` 分页；每页在一个 SQLite 事务中提交照片 upsert、发现的新文件夹队列、扫描计数与下一页 `nextLink`。取消或失败只把状态设为 `paused` / `failed`，不清理已扫描数据；下一次扫描从已提交页继续，未开始的目录不会重新请求。
 - 新扫描先取 `/drive/root` 的 cTag；原地文件夹完成且 cTag 未变时整棵树跳过。否则逐项比较已索引文件夹的 `folder cTag`（没有 cTag 时退回 eTag）；cTag / eTag 未变且路径未变时跳过该子树并标记为“本次已见”。图片 eTag 未变时只更新当前路径 / 父目录和“已见”，不重写其时间、尺寸与 EXIF 元数据。
-- 扫描完整完成后，未在本次扫描见到的活动照片被标记 `invalid=1` 并记录失效时间，不参与图库 / 收藏 / 相簿视图；对应失效条目可在设置 → 照片或索引清理入口删除，同时移除其本机收藏 / 相簿成员关系。OneDrive 中的照片本身从未被修改。
+- 扫描完整完成后，未在本次扫描见到的活动照片或视频被标记 `invalid=1` 并记录失效时间，不参与图库 / 收藏 / 相簿 / 回忆 / 相似视图；对应失效条目可在设置 → 照片或索引清理入口删除，同时移除其本机收藏 / 相簿成员关系与孤立指纹。OneDrive 中的媒体本身从未被修改。
 - 429 时保留 `Retry-After` 到 `GraphException`，扫描器按该值退避后重试；401 / 403 归为未登录或权限失效，`HttpRequestException` / 超时 / 5xx 归为网络或服务失败，`JsonException` 等归为接口变化，SQLite / 本地 IO 归为本地存储错误。UI 仅在扫描完成且没有错误且照片数为 0 时显示“没有找到照片”；回到离线时已有索引仍可浏览，错误以横幅或错误面板呈现。
 - 扫描器最多用 3 个 worker 从 SQLite 队列原子领取 folder page（每条队列行保存 nextLink 与短期 in_flight 声明；取消 / 失败 / 进程重启时清除声明）；每页仍原子提交，写入本身由 SQLite 串行化。首次打开旧版开发库时会补齐 `scan_queue.next_link / in_flight` 列，并把旧的 `scan_state.current_folder + next_link` 迁入对应队列行后再续扫。缩略图下载最多 4 路并发，且仅由进入视口的网格单元触发，不预取原图。
 
@@ -188,7 +188,17 @@ PDF/音频/视频预览的 WebView2 使用本次会话目录下的 `WebView2` Pr
 
 ### 设置
 
-`AppSettings` 新增 `PhotoThumbnailSize`（默认 `medium`）与 `PhotoSortOrder`（默认 `newest`）；旧 `settings.json` 缺失字段时由默认值补齐。设置 → 照片显示上次扫描时间、索引照片 / 失效数量、增量重新扫描、失效条目清理、有界缩略图缓存占用 / 清理，以及需要二次确认的重建索引（会清空照片索引并重新扫描，收藏与相簿保留）。
+`AppSettings` 新增 `PhotoThumbnailSize`（默认 `medium`）、`PhotoSortOrder`（默认 `newest`）与 2.0 的 `PhotoMediaFilter`（`all` / `photos` / `videos`，默认 `all`）；旧 `settings.json` 缺失字段时由默认值补齐。设置 → 照片显示上次扫描时间、索引照片 / 失效数量、增量重新扫描、失效条目清理、有界缩略图缓存占用 / 清理，以及需要二次确认的重建索引（会清空照片索引并重新扫描，收藏与相簿保留）。
+
+### 照片库 2.0（1.0.9）
+
+- **媒体模型与迁移**：`PhotoItem` 增加 `MediaKind`（`PhotoMediaKind.Image / Video`）、`DurationMs` 与 `DurationText`；`DriveItemVideo` 映射 `video.duration / width / height`；`PhotoItemFactory` 对视频的宽高按 `image → photo → video` 回退，时间来源仍为拍摄 → 创建 → 修改。`photos` 表新增 `media_kind INTEGER NOT NULL DEFAULT 0` 与 `duration_ms INTEGER NULL`；`InitializeAsync` 通过 `PRAGMA table_info` 检测旧库并 `ALTER TABLE` 补齐。旧库首次迁移时一次性清空 `folders` 表的 `ctag / etag`，让下一次扫描重新列出每一层目录，以发现旧版从未索引、且可能位于 cTag 未变子目录中的视频；图片 eTag 未变仍只更新路径并跳过元数据重写。`PhotoLibraryStatistics` 增加 `ActiveImages / ActiveVideos`。
+- **筛选、搜索与计数**：图库 / 收藏 / 相簿共用 `all / photos / videos` 媒体筛选（写入 `PhotoMediaFilter`）；搜索匹配名称、文件夹路径、媒体类型标签与相机 make / model；月份标题与图库摘要分别统计照片和视频。
+- **视频播放**：照片灯箱仍只承载图片序列（`_filtered` 中只取图片），打开视频时 `PhotoLibraryViewModel` 取当前可见的同 drive 视频序列调用 `IPhotoViewerService.ShowVideoAsync`；`PhotoViewerService` 将其转换为 `FilePreviewRequest` 交给既有 `IFilePreviewService`。`FilePreviewService` 使用本机回环 `OneDrivePreviewServer`（4 MiB 对齐 Range 缓存）与 `NativeMediaPreviewWindow` 的 WebView2 播放器，不整段下载后再播放；`OneDrivePreviewServer.ResolveContentType` 对 `application/octet-stream` 回退到按扩展名解析，视频扩展名列表与 `PhotoImageRules.VideoExtensions` 对齐。`NativeMediaPreviewWindow` 的页内切换只用于图片；视频上一段 / 下一段改为重新加载对应会话的查看页，修复视频元素不触发图片预加载 `load` 事件导致画面停在旧视频的问题。
+- **灯箱幻灯片**：`ImageViewerWindow` 顶部操作栏增加「幻灯片 / 停止幻灯片」，空格键切换；`DispatcherTimer` 每 4 秒前进一张，最后一张回到第一张；手动左右键仍首尾停止；关闭窗口时停止计时器。缩放、拖动、信息面板与收藏 / 相簿行为不变。
+- **回忆**：`PhotoMemoryBuilder.Build(photos, now, timeZone, recentDays = 30, maxPerKind = 6)` 为纯函数，按指定时区取本地日期，只使用有效图片与 `EffectiveDateTime`：往年同月同日（那年今日，每年一张卡片）、往年同月（往年本月；若某年全部照片都在今天则跳过以免与那年今日重复）、最近 N 天（最近 30 天）。卡片按时间倒序取封面，`PhotoLibraryViewModel` 在内存中生成 `MemoryCards`，点击经灯箱打开该组图片（序列只含图片），不写入 OneDrive。
+- **相似照片发现**：`PerceptualHash.TryComputeDHash` 对 9×8 行主序灰度样本计算 64 位差异哈希（亮度极差 < 8 的近纯色图返回不可用），`PerceptualHash.HammingDistance` 用 `BitOperations.PopCount`。`PhotoFingerprintDecoder` 在 Desktop 用 SkiaSharp 2.88.7 解码 `PhotoThumbnailDiskCache` 的缩略图字节，缩放为 9×8 RGBA（透明合成白底）后转灰度；`PhotoThumbnailService.ComputeFingerprintAsync` 是 UI 层 `IPhotoThumbnailService` 的入口。`photo_fingerprints` 表以 `photo_key` 为主键保存 `etag / hash_hex / computed_utc`；进入「相似」视图时 `PhotoLibraryViewModel` 读取本机指纹，仅对缺失或 eTag 已变化的图片以 4 路并发补算并批量 upsert；取消或失败时已算出的指纹仍保存，可再次进入或点「重新分析」继续。`SimilarPhotoGrouper.Group` 用单链接聚类（两两 Hamming 距离 ≤ 阈值即连通），阈值「严格 / 标准 / 宽松」= 6 / 10 / 14（上限 24），只输出 ≥ 2 张的组；组内保留输入顺序，组间按图片数降序、首次出现顺序排列；卡片标题显示 `最低相似度 = round((64 − 组内最差距离) × 100 / 64)`。该功能只做发现、灯箱查看与既有收藏 / 相簿操作，不提供删除；缩略图与指纹都不离开本机。
+- **只读边界保持不变**：远端接口仍只有 `/drive/root`、children 分页、thumbnail、下载 / Range；照片库 2.0 不新增任何写接口调用。`AppPaths` 的 `DefaultAppPaths` 增加 `BETTERONEDRIVE_DATA_DIR` 环境变量覆盖，仅供隔离数据目录的本地冒烟测试使用。
 
 ## 5.3 1.0.8 扩展子系统
 
@@ -212,8 +222,8 @@ PDF/音频/视频预览的 WebView2 使用本次会话目录下的 `WebView2` Pr
 - **退出登录**：删除 `session.web`，并清除 WebView2 Profile 数据。
 - **发布目录**：不得包含 `session.web`、`session.cookies`、`WebView2/`、日志或用户数据。
 - **文件内容**：只在用户设备与 Microsoft 服务之间传输，BetterOneDrive 不经过第三方中转服务器。
-- **照片库**：索引、缩略图、收藏、相簿只保存在 `%LOCALAPPDATA%\BetterOneDrive\photos\`，不得复制到 `releases/`；照片日志只记录异常类型、数量与操作类别，不记录文件名、完整路径、Cookie、令牌或照片内容。
-- **照片只读**：照片模块的远端依赖只有 `/drive/root`、children 分页、thumbnail 与现有下载 / Range 只读接口；不调用上传、移动、重命名、删除、恢复或修改元数据接口。原图临时文件位于 `photos/viewer-tmp/`，解码后删除，缩略图磁盘缓存按容量上限修剪。
+- **照片库**：索引、缩略图、收藏、相簿与 2.0 的感知指纹（`photo_fingerprints`）只保存在 `%LOCALAPPDATA%\BetterOneDrive\photos\`，不得复制到 `releases/`；照片日志只记录异常类型、数量与操作类别，不记录文件名、完整路径、Cookie、令牌或照片内容。回忆卡片在内存中由时间戳生成，不落盘文件名。
+- **照片只读**：照片模块的远端依赖只有 `/drive/root`、children 分页、thumbnail 与现有下载 / Range 只读接口；不调用上传、移动、重命名、删除、恢复或修改元数据接口。1.0.9 的视频播放复用本机回环 `OneDrivePreviewServer` 的 Range 只读流，不整段下载保存；相似照片只在本地比对 dHash 指纹，指纹与结果都不上传，不提供删除或清理。原图临时文件位于 `photos/viewer-tmp/`，解码后删除，缩略图磁盘缓存按容量上限修剪。
 
 ## 7. 已知限制
 
@@ -234,4 +244,5 @@ PDF/音频/视频预览的 WebView2 使用本次会话目录下的 `WebView2` Pr
   - 上传/下载/新建文件夹/重命名/删除路径正确；
   - 401 后能刷新一次令牌；
   - 发布目录不含 Cookie、令牌、WebView2 Profile 或日志。
-  - 照片库：图片识别、时间回退、去重、cTag / eTag 跳过、失效清理、收藏 / 相簿持久化、旧队列迁移续扫、可续扫描、受控并发、指针锚定缩放与滚动偏移边缘可达性测试通过（当前 93/93）；缩放状态只保存 `Scale` 与归一化 `CenterX / CenterY`，图片原点由 `GetContentOrigin` 统一交给 `ImageViewerWindow` 映射；本地索引 / 缩略图 / 原图临时目录不进入发布包，真实账号的可见窗口交互需由用户本机复核。
+  - 照片库：图片识别、时间回退、去重、cTag / eTag 跳过、失效清理、收藏 / 相簿持久化、旧队列迁移续扫、可续扫描、受控并发、指针锚定缩放与滚动偏移边缘可达性测试通过；1.0.9 新增视频识别与工厂映射、视频索引与统计、旧库迁移与深层重扫、指纹存取与清理、dHash、相似分组、回忆生成共 8 项测试（当前 Core 测试 154/154 通过）。缩放状态只保存 `Scale` 与归一化 `CenterX / CenterY`，图片原点由 `GetContentOrigin` 统一交给 `ImageViewerWindow` 映射；本地索引 / 缩略图 / 指纹 / 原图临时目录不进入发布包，真实账号的可见窗口交互需由用户本机复核。
+  - 1.0.9 另执行进程内 ViewModel 冒烟（扫描、类型筛选、搜索相机、回忆卡片与打开、相似分组 / 阈值 / 增量复用、视频播放列表、灯箱序列、选择与收藏、设置回读）与隔离数据目录启动冒烟（`BETTERONEDRIVE_DATA_DIR`，主窗口 XAML 加载、登录界面就绪）。

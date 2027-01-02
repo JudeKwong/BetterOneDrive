@@ -92,6 +92,9 @@ public sealed class AppSettings
     /// <summary>Photo gallery sort order: newest or oldest.</summary>
     public string PhotoSortOrder { get; set; } = "newest";
 
+    /// <summary>Photo gallery media filter: all, photos or videos.</summary>
+    public string PhotoMediaFilter { get; set; } = "all";
+
     public string OfflineDirectory { get; set; } = string.Empty;
 
     public string ProxyUrl { get; set; } = string.Empty;

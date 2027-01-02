@@ -4,9 +4,9 @@
 
 | 平台 | 状态 | 文件管理方式 |
 | --- | --- | --- |
-| Windows x64 | ✅ 1.0.8 正式版 | WebView2 登录 + 原生 Avalonia 文件管理器 + 1.0.8 全部新功能 |
-| macOS | 🚧 基础版（1.0.8，未实机验证、未签名） | 独立 Avalonia 应用：系统浏览器 OAuth PKCE（自填 Entra 客户端 ID）+ Microsoft Graph |
-| Android | 🚧 基础版（1.0.8，真机启动冒烟通过） | 原生 Android 应用：系统 WebView 登录 + Core `OneDriveWebClient`，Keystore AES-GCM 会话、多账号、回收站、仅 Wi-Fi 传输、照片缩略图列表 |
+| Windows x64 | ✅ 1.0.9 正式版 | WebView2 登录 + 原生 Avalonia 文件管理器 + 照片库 2.0 + 1.0.8 全部新功能 |
+| macOS | 🚧 基础版（1.0.9，未实机验证、未签名） | 独立 Avalonia 应用：系统浏览器 OAuth PKCE（自填 Entra 客户端 ID）+ Microsoft Graph |
+| Android | 🚧 基础版（1.0.9，真机启动冒烟通过；1.0.9 手机版登录优化） | 原生 Android 应用：系统 WebView 登录 + Core `OneDriveWebClient`，Keystore AES-GCM 会话、多账号、回收站、仅 Wi-Fi 传输、照片缩略图列表 |
 
 ## 2. Windows x64
 
@@ -43,60 +43,28 @@
 - 文件 API 使用 OneDrive 官方网页的 `_api/v2.0` 同源接口，不是稳定公开 API。
 - 回收站、分享和版本历史依赖 OneDrive 网页接口，接口变化时会显示错误。
 - Office 预览依赖 WebView2 中的 OneDrive 官方页面，可能需要在该窗口重新登录。
-- 文件夹同步不传播删除操作；内置压缩包预览仅支持 ZIP。
-- 自动更新依赖用户配置 HTTPS 更新清单，当前 Beta 不包含远端发布源。
-- 多账户通过独立账户窗口实现，不是单窗口内即时切换。
+- 文件夹同步不传播删除操作；内置压缩包查看与解压支持 ZIP / RAR / 7Z / TAR 等常见格式（个别加密 / 分卷包可能不支持）。
+- 自动更新依赖用户配置 HTTPS 更新清单；正式版发布到 GitHub Releases。
+- 多账号使用独立的加密会话文件与 WebView2 配置目录，通过侧栏切换。
 - `session.web` 与 WebView2 Profile 等同于登录凭据，必须视为敏感数据。
 - 无代码签名，可能出现 SmartScreen 提示。
 
-## 3. macOS 预留
+## 3. macOS 基础版
 
-计划实现：
+- 工程：`src/BetterOneDrive.Mac`（独立 Avalonia 应用，`net8.0`，支持 `osx-x64` / `osx-arm64` 自包含发布）。
+- 登录：系统浏览器 OAuth 2.0 授权码 + PKCE（`LoopbackOAuthListener` + `OAuthClient`），需用户在 Microsoft Entra 注册公共客户端应用、添加 `http://localhost` 重定向 URI 并在应用内填写客户端 ID（与 1.0.8 相同）。
+- 数据：Microsoft Graph API（不依赖网页 Cookie）；会话以本地文件保存。
+- 功能：登录 / 恢复会话 / 退出、文件浏览、Graph 搜索、上传、下载、新建文件夹、确认后移入回收站。
+- 未包含：照片库 2.0、同步、多账号、分享、版本历史、液态玻璃等 Windows 能力；未签名、未公证，未在 macOS 实机运行验证。
 
-1. 新增 macOS 桌面壳，复用 `BetterOneDrive.Core` 与 `BetterOneDrive.UI`。
-2. 用 WKWebView 打开 Microsoft 官方登录页。
-3. 通过 WKWebView 的网页存储读取 OneDrive 网页令牌与 `WKHTTPCookieStore` Cookie。
-4. 用 Keychain 加密保存网页会话。
-5. 原生文件管理器复用 `OneDriveWebClient`；按 macOS 实际网页接口差异适配。
-6. 在 `.app` 签名与公证后发布。
+## 4. Android 基础版
 
-约束：
-
-- 不接触用户密码。
-- Cookie 与令牌不能写入明文文件。
-- 必须处理 App Sandbox、网络权限与 Keychain 访问组。
-
-建议运行时标识：
-
-```text
-osx-x64
-osx-arm64
-```
-
-## 4. Android 预留
-
-计划实现：
-
-1. 新增 Android 头项目，复用 Core；UI 需要 Avalonia Android 适配或独立原生界面。
-2. 用 Android WebView 打开 Microsoft 官方登录页。
-3. 读取网页会话令牌与 `CookieManager` Cookie。
-4. 用 Android Keystore 加密保存会话。
-5. 原生文件管理器复用 `OneDriveWebClient`。
-6. 处理进程重建、网络切换与会话迁移。
-
-约束：
-
-- 不接触用户密码。
-- Cookie 与令牌不能写入外部存储或日志。
-- 发布前必须验证登录、会话恢复与文件操作。
-
-建议目标：
-
-```text
-android-arm64
-android-x64（模拟器）
-```
-
+- 工程：`src/BetterOneDrive.Android`（原生 Android 应用，API 24+，目标 API 34；`versionName 1.0.9`、`versionCode 4`）。
+- 登录：系统 WebView 打开 Microsoft 手机登录端点 `login.live.com/login.srf`（1.0.9 起直接打开，保留手机版 User-Agent），通过页面消息桥读取 `Identity.OAuth` 令牌与 `CookieManager` Cookie；同时扫描 `localStorage` 与 `sessionStorage` 中的 `Identity.OAuth.*` 条目。
+- 会话：Android Keystore 内生成的 AES-GCM 密钥加密保存；每个账号独立会话文件，可添加 / 切换 / 退出后自动切换。
+- 网络：`ConnectivityManager` 识别 Wi-Fi / 蜂窝 / 计量网络；“仅 Wi-Fi 传输”开关阻止非 Wi-Fi 下的传输。
+- 功能：文件浏览、上传、下载、新建文件夹、移入回收站、回收站还原 / 永久删除、照片缩略图列表（最多 300 张）、存储分析摘要。
+- 未包含：照片库 2.0、相册收藏、文件夹同步、后台传输等；1.0.9beta1 在真机 K118 完成安装、启动与登录页显示冒烟，正式版 APK 未重新真机安装，登录后的交互尚未实测。
 ## 5. 平台接口边界
 
 ### 浏览器认证

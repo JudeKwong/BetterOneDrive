@@ -18,8 +18,11 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
     private const string GalleryView = "gallery";
     private const string FavoritesView = "favorites";
     private const string AlbumsView = "albums";
+    private const string MemoriesView = "memories";
+    private const string SimilarView = "similar";
     private const double GridGap = 6;
     private const double DefaultViewportWidth = 900;
+    private const int SimilarMaxParallelism = 4;
 
     private readonly PhotoLibraryStore _store;
     private readonly IPhotoThumbnailService _thumbnails;
@@ -58,6 +61,19 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
     private int _progressScannedFolders;
     private int _progressFoundPhotos;
     private CancellationTokenSource? _scanCts;
+    private string _mediaFilter = "all";
+    private int _activeImageCount;
+    private int _activeVideoCount;
+    private IReadOnlyList<PhotoMemory> _memories = [];
+    private Dictionary<string, PhotoFingerprint> _fingerprints = new(StringComparer.Ordinal);
+    private IReadOnlyList<SimilarPhotoGroup> _similarGroups = [];
+    private List<(SimilarPhotoGroup Group, List<PhotoItemViewModel> Items)> _similarVisible = [];
+    private int _similarThreshold = SimilarPhotoGrouper.StandardDistance;
+    private bool _isAnalyzingSimilar;
+    private bool _similarAnalyzedForLibrary;
+    private string _similarProgressText = string.Empty;
+    private string _similarSummaryText = string.Empty;
+    private CancellationTokenSource? _similarCts;
 
     public PhotoLibraryViewModel(
         PhotoLibraryStore store,
@@ -88,6 +104,11 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         DeleteAlbumCommand = new AsyncRelayCommand(DeleteAlbumAsync);
         SelectAlbumCommand = new RelayCommand<PhotoAlbumViewModel?>(SelectAlbum);
         CleanupInvalidCommand = new AsyncRelayCommand(CleanupInvalidFromUiAsync);
+        SetMediaFilterCommand = new AsyncRelayCommand<string?>(SetMediaFilterAsync);
+        OpenMemoryCommand = new AsyncRelayCommand<PhotoMemoryViewModel?>(OpenMemoryAsync);
+        SetSimilarThresholdCommand = new AsyncRelayCommand<string?>(SetSimilarThresholdAsync);
+        AnalyzeSimilarCommand = new AsyncRelayCommand(() => AnalyzeSimilarAsync(force: true));
+        CancelSimilarCommand = new RelayCommand(CancelSimilarAnalysis);
     }
 
     public event EventHandler<Exception>? AuthenticationRequired;
@@ -95,6 +116,8 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
     public ObservableCollection<PhotoGridRow> Rows { get; } = [];
 
     public ObservableCollection<PhotoAlbumViewModel> AlbumCards { get; } = [];
+
+    public ObservableCollection<PhotoMemoryViewModel> MemoryCards { get; } = [];
 
     public AsyncRelayCommand ScanCommand { get; }
 
@@ -128,6 +151,16 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
 
     public AsyncRelayCommand CleanupInvalidCommand { get; }
 
+    public AsyncRelayCommand<string?> SetMediaFilterCommand { get; }
+
+    public AsyncRelayCommand<PhotoMemoryViewModel?> OpenMemoryCommand { get; }
+
+    public AsyncRelayCommand<string?> SetSimilarThresholdCommand { get; }
+
+    public AsyncRelayCommand AnalyzeSimilarCommand { get; }
+
+    public RelayCommand CancelSimilarCommand { get; }
+
     public string SearchText
     {
         get => _searchText;
@@ -148,6 +181,29 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
 
     public bool IsAlbumsView => _subView == AlbumsView;
 
+    public bool IsMemoriesView => _subView == MemoriesView;
+
+    public bool IsSimilarView => _subView == SimilarView;
+
+    public bool IsFilterAll => _mediaFilter == "all";
+
+    public bool IsFilterPhotos => _mediaFilter == "photos";
+
+    public bool IsFilterVideos => _mediaFilter == "videos";
+
+    public string MediaFilterLabel => _mediaFilter switch
+    {
+        "photos" => "仅照片",
+        "videos" => "仅视频",
+        _ => "全部"
+    };
+
+    public bool IsSimilarStrict => _similarThreshold == SimilarPhotoGrouper.StrictDistance;
+
+    public bool IsSimilarStandard => _similarThreshold == SimilarPhotoGrouper.StandardDistance;
+
+    public bool IsSimilarLoose => _similarThreshold == SimilarPhotoGrouper.LooseDistance;
+
     public bool IsSmallThumbnails => _thumbnailSize == "small";
 
     public bool IsMediumThumbnails => _thumbnailSize == "medium";
@@ -167,9 +223,60 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
 
     public string SortOrderLabel => _sortNewestFirst ? "最新优先" : "最早优先";
 
-    public string ViewDescriptionText => $"{ThumbnailSizeLabel}缩略图 · {SortOrderLabel}";
+    public string ViewDescriptionText => $"{ThumbnailSizeLabel}缩略图 · {SortOrderLabel} · {MediaFilterLabel}";
 
     public bool IsSearchActive => !string.IsNullOrWhiteSpace(_searchText);
+
+    public bool IsAnalyzingSimilar
+    {
+        get => _isAnalyzingSimilar;
+        private set
+        {
+            if (SetProperty(ref _isAnalyzingSimilar, value))
+            {
+                NotifyUiState();
+            }
+        }
+    }
+
+    public string SimilarProgressText
+    {
+        get => _similarProgressText;
+        private set
+        {
+            if (SetProperty(ref _similarProgressText, value))
+            {
+                OnPropertyChanged(nameof(HasSimilarMessage));
+            }
+        }
+    }
+
+    public bool HasSimilarMessage => !string.IsNullOrEmpty(_similarProgressText);
+
+    public string SimilarSummaryText
+    {
+        get => _similarSummaryText;
+        private set => SetProperty(ref _similarSummaryText, value);
+    }
+
+    public bool HasMemories => MemoryCards.Count > 0;
+
+    public bool ShowMemoriesEmpty => IsMemoriesView && MemoryCards.Count == 0;
+
+    public string MemoriesEmptyDescription
+    {
+        get
+        {
+            if (IsScanning)
+            {
+                return "扫描完成后，往年今天或往年本月拍摄的照片会出现在这里。";
+            }
+
+            return _activeImageCount == 0
+                ? "图库中还没有照片。先扫描当前 OneDrive 账号，回忆会从本地索引自动生成。"
+                : "还没有可以回顾的回忆。当图库里有往年今天或往年本月拍摄的照片时，会自动出现在这里。";
+        }
+    }
 
     public bool IsScanning
     {
@@ -226,7 +333,12 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         && !IsAlbumsView;
 
     public bool ShowEmptyState =>
-        !IsScanning && !HasScanError && !ShowNeverScanned && !HasVisiblePhotos;
+        !IsScanning
+        && !HasScanError
+        && !ShowNeverScanned
+        && !IsMemoriesView
+        && !(IsSimilarView && _isAnalyzingSimilar)
+        && !HasVisiblePhotos;
 
     public bool CanCreateAlbumFromEmpty => ShowEmptyState && IsAlbumsView && AlbumCards.Count == 0;
 
@@ -279,7 +391,17 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         {
             if (IsSearchActive)
             {
-                return "没有匹配的照片";
+                return "没有匹配的照片或视频";
+            }
+
+            if (IsSimilarView)
+            {
+                if (_activeImageCount == 0)
+                {
+                    return "没有可以比对相似的照片";
+                }
+
+                return _similarGroups.Count == 0 ? "没有发现相似照片" : "当前筛选下没有相似组";
             }
 
             if (IsFavoritesView)
@@ -297,7 +419,22 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
                 return "扫描尚未完成";
             }
 
-            return _activePhotoCount == 0 ? "没有找到照片" : "当前没有可显示的照片";
+            if (_activePhotoCount == 0)
+            {
+                return "没有找到照片或视频";
+            }
+
+            if (_mediaFilter == "videos")
+            {
+                return "没有视频";
+            }
+
+            if (_mediaFilter == "photos")
+            {
+                return "没有照片";
+            }
+
+            return "当前没有可显示的内容";
         }
     }
 
@@ -305,41 +442,66 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
     {
         get
         {
+            if (IsSimilarView)
+            {
+                if (_similarAnalyzedForLibrary && _similarGroups.Count > 0)
+                {
+                    return "当前搜索词把相似组过滤掉了，换个关键字或清除搜索后再试。";
+                }
+
+                return _activeImageCount == 0
+                    ? "相似照片只比对本地索引中的图片。先扫描 OneDrive 照片后再试。"
+                    : "只比对可读取缩略图的照片；缩略图不可用或画面过于单一的照片会被跳过。可以尝试更宽松的阈值，或点击“重新分析”。";
+            }
+
             if (IsSearchActive)
             {
-                return "试试文件名或文件夹路径的其他关键字。";
+                return "试试文件名、文件夹、相机或类型筛选的其他关键字。";
             }
 
             if (IsFavoritesView)
             {
-                return "在图库中选中照片后收藏，它们会出现在这里。收藏只保存在本机。";
+                return "在图库中选中照片或视频后收藏，它们会出现在这里。收藏只保存在本机。";
             }
 
             if (IsAlbumsView)
             {
                 return AlbumCards.Count == 0
-                    ? "使用“新建相簿”整理照片；相簿只保存在本机，不会写入 OneDrive。"
-                    : "在图库中选中照片，再点击“加入相簿”即可添加到这里。";
+                    ? "使用“新建相簿”整理照片或视频；相簿只保存在本机，不会写入 OneDrive。"
+                    : "在图库中选中内容，再点击“加入相簿”即可添加到这里。";
             }
 
             if (_scanState.Status is PhotoScanStatus.Paused or PhotoScanStatus.Running)
             {
-                return "点击“继续扫描”从上次进度继续；已扫描到的照片会保留。";
+                return "点击“继续扫描”从上次进度继续；已扫描到的内容会保留。";
             }
 
-            return _activePhotoCount == 0
-                ? "当前 OneDrive 账号的文件树中没有受支持的图片。视频、回收站和共享项不会被收录。"
-                : "调整排序、搜索词或缩略图大小后再试。";
+            if (_activePhotoCount == 0)
+            {
+                return "当前 OneDrive 账号的文件树中没有受支持的图片或视频。回收站和共享项不会被收录。";
+            }
+
+            if (_mediaFilter == "videos")
+            {
+                return "索引中还没有视频。切换类型筛选，或重新扫描后再试。";
+            }
+
+            if (_mediaFilter == "photos")
+            {
+                return "索引中还没有照片。切换类型筛选，或重新扫描后再试。";
+            }
+
+            return "调整排序、搜索词或缩略图大小后再试。";
         }
     }
 
     public string PhotoCountText => _filtered.Count == _allByKey.Count
-        ? $"{_filtered.Count:N0} 张照片"
-        : $"{_filtered.Count:N0} / {_allByKey.Count:N0} 张照片";
+        ? FormatMediaCounts(_filtered.Count(photo => !photo.IsVideo), _filtered.Count(photo => photo.IsVideo))
+        : $"{_filtered.Count:N0} / {_allByKey.Count:N0} 项";
 
     public string LibrarySummaryText => _activePhotoCount == 0
         ? "仅读取当前 OneDrive 账号的文件树"
-        : $"共 {_activePhotoCount:N0} 张照片"
+        : $"共 {_activeImageCount:N0} 张照片 · {_activeVideoCount:N0} 个视频"
             + (_invalidPhotoCount > 0 ? $" · {_invalidPhotoCount:N0} 条失效记录" : string.Empty)
             + " · 索引与收藏仅保存在本机";
 
@@ -353,7 +515,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
 
     public bool HasSelection => _selectedKeys.Count > 0;
 
-    public string SelectionSummary => HasSelection ? $"已选 {SelectedCount:N0} 张" : "未选择照片";
+    public string SelectionSummary => HasSelection ? $"已选 {SelectedCount:N0} 项" : "未选择内容";
 
     public string FavoriteSelectedButtonText
     {
@@ -376,6 +538,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         _saveSettings = saveSettings;
         _thumbnailSize = NormalizeThumbnailSize(settings.PhotoThumbnailSize);
         _sortNewestFirst = !string.Equals(settings.PhotoSortOrder, "oldest", StringComparison.OrdinalIgnoreCase);
+        _mediaFilter = NormalizeMediaFilter(settings.PhotoMediaFilter);
         try
         {
             await _store.InitializeAsync();
@@ -487,8 +650,8 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         }
 
         _scanErrorOverride = null;
-        PhotoStatusText = "正在扫描 OneDrive 照片…";
-        ScanProgressText = "正在扫描… 已扫描 0 个文件夹 / 找到 0 张照片";
+        PhotoStatusText = "正在扫描 OneDrive 照片和视频…";
+        ScanProgressText = "正在扫描… 已扫描 0 个文件夹 / 找到 0 项";
         _progressScannedFolders = 0;
         _progressFoundPhotos = 0;
         IsScanning = true;
@@ -500,7 +663,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             var result = await _scanner.ScanAsync(_driveId, forceNew: false, progress, cts.Token);
             if (result.Status == PhotoScanStatus.Paused)
             {
-                PhotoStatusText = $"扫描已取消，已保留已扫描到的照片（{result.FoundPhotos:N0} 张）。";
+                PhotoStatusText = $"扫描已取消，已保留已扫描到的内容（{result.FoundPhotos:N0} 项）。";
             }
             else if (result.RootUnchanged)
             {
@@ -508,12 +671,12 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             }
             else
             {
-                PhotoStatusText = $"扫描完成：已扫描 {result.ScannedFolders:N0} 个文件夹，找到 {result.FoundPhotos:N0} 张照片。";
+                PhotoStatusText = $"扫描完成：已扫描 {result.ScannedFolders:N0} 个文件夹，找到 {result.FoundPhotos:N0} 项。";
             }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-            PhotoStatusText = "扫描已取消，已保留已扫描到的照片。";
+            PhotoStatusText = "扫描已取消，已保留已扫描到的内容。";
         }
         catch (PhotoScanException ex)
         {
@@ -539,6 +702,10 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             if (!_disposed)
             {
                 await ReloadFromStoreAsync();
+                if (!_disposed && IsSimilarView)
+                {
+                    await AnalyzeSimilarAsync(force: false);
+                }
             }
 
             NotifyUiState();
@@ -560,6 +727,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
     {
         _thumbnailSize = NormalizeThumbnailSize(_settings.PhotoThumbnailSize);
         _sortNewestFirst = !string.Equals(_settings.PhotoSortOrder, "oldest", StringComparison.OrdinalIgnoreCase);
+        _mediaFilter = NormalizeMediaFilter(_settings.PhotoMediaFilter);
         ApplyLayoutMetrics();
         ApplyFilterAndRebuild(preserveSelection: true);
         NotifyUiState();
@@ -575,7 +743,11 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
 
         _lastViewportWidth = width;
         ApplyLayoutMetrics();
-        if (Rows.Count > 0 || _filtered.Count > 0)
+        if (IsSimilarView)
+        {
+            ApplySimilarFilter(preserveSelection: true);
+        }
+        else if (Rows.Count > 0 || _filtered.Count > 0)
         {
             RebuildRows();
         }
@@ -594,22 +766,103 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             return;
         }
 
-        var sequence = _filtered.Select(candidate => candidate.Item).ToList();
-        var index = _filtered.FindIndex(candidate => candidate.Key == item.Key);
+        var clicked = item.Item;
+        List<PhotoItem> sequence;
+        int index;
+        if (clicked.IsVideo)
+        {
+            // The photo lightbox is images-only; videos open in the streaming media player
+            // with the other visible videos of the same drive as its playlist.
+            sequence = _filtered
+                .Where(candidate => candidate.IsVideo
+                                    && string.Equals(candidate.Item.DriveId, clicked.DriveId, StringComparison.Ordinal))
+                .Select(candidate => candidate.Item)
+                .ToList();
+            index = sequence.FindIndex(candidate => candidate.Key == clicked.Key);
+        }
+        else
+        {
+            sequence = [];
+            if (IsSimilarView)
+            {
+                var group = _similarVisible.FirstOrDefault(entry => entry.Items.Any(candidate => candidate.Key == clicked.Key));
+                if (group.Items is { Count: > 0 })
+                {
+                    sequence = group.Items.Select(candidate => candidate.Item).ToList();
+                }
+            }
+
+            if (sequence.Count == 0)
+            {
+                sequence = _filtered
+                    .Where(candidate => !candidate.IsVideo)
+                    .Select(candidate => candidate.Item)
+                    .ToList();
+            }
+
+            index = sequence.FindIndex(candidate => candidate.Key == clicked.Key);
+        }
+
         if (index < 0)
         {
-            sequence.Insert(0, item.Item);
+            sequence.Insert(0, clicked);
             index = 0;
         }
 
         try
         {
-            await _viewer.ShowAsync(item.Item, sequence, index, this);
+            if (clicked.IsVideo)
+            {
+                await _viewer.ShowVideoAsync(clicked, sequence, index, this);
+            }
+            else
+            {
+                await _viewer.ShowAsync(clicked, sequence, index, this);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             AppLog.Info("Photo viewer failed: " + ex.GetType().Name);
-            await _dialogs.ShowMessageAsync("照片查看器", "无法打开照片查看器：" + ex.Message);
+            await _dialogs.ShowMessageAsync("照片查看器", "无法打开" + item.MediaKindLabel + "查看器：" + ex.Message);
+        }
+        finally
+        {
+            ApplyFilterAndRebuild();
+        }
+    }
+
+    public async Task OpenMemoryAsync(PhotoMemoryViewModel? memory)
+    {
+        if (memory is null || _disposed)
+        {
+            return;
+        }
+
+        if (!_viewer.IsAvailable)
+        {
+            await _dialogs.ShowMessageAsync("照片查看器", "当前平台尚未实现照片查看器。");
+            return;
+        }
+
+        var sequence = memory.PhotoKeys
+            .Select(key => _allByKey.TryGetValue(key, out var viewModel) ? viewModel.Item : null)
+            .Where(candidate => candidate is not null && !candidate.IsVideo)
+            .Select(candidate => candidate!)
+            .ToList();
+        if (sequence.Count == 0)
+        {
+            ApplyFilterAndRebuild();
+            return;
+        }
+
+        try
+        {
+            await _viewer.ShowAsync(sequence[0], sequence, 0, this);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            AppLog.Info("Photo memory viewer failed: " + ex.GetType().Name);
+            await _dialogs.ShowMessageAsync("回忆", "无法打开回忆：" + ex.Message);
         }
         finally
         {
@@ -892,6 +1145,9 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         _scanCts?.Cancel();
         _scanCts?.Dispose();
         _scanCts = null;
+        _similarCts?.Cancel();
+        _similarCts?.Dispose();
+        _similarCts = null;
         foreach (var photo in _allByKey.Values)
         {
             photo.ReleaseAllThumbnails();
@@ -927,20 +1183,83 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
 
     private async Task SetSubViewAsync(string? view)
     {
-        var normalized = view is FavoritesView or AlbumsView ? view : GalleryView;
+        var normalized = view is FavoritesView or AlbumsView or MemoriesView or SimilarView ? view : GalleryView;
         if (_subView == normalized)
         {
             return;
         }
 
+        var leftSimilar = _subView == SimilarView && normalized != SimilarView;
         _subView = normalized;
         ClearSelection();
+        if (leftSimilar)
+        {
+            // Fingerprints are saved in batches, so leaving the view pauses the analysis
+            // without throwing away already computed work.
+            _similarCts?.Cancel();
+        }
+
         ApplyFilterAndRebuild();
-        OnPropertyChanged(nameof(IsGalleryView));
-        OnPropertyChanged(nameof(IsFavoritesView));
-        OnPropertyChanged(nameof(IsAlbumsView));
+        NotifyUiState();
+        if (_subView == SimilarView && !_disposed)
+        {
+            await AnalyzeSimilarAsync(force: false);
+        }
+        else
+        {
+            await Task.CompletedTask;
+        }
+    }
+
+    private async Task SetMediaFilterAsync(string? filter)
+    {
+        var normalized = NormalizeMediaFilter(filter);
+        if (_mediaFilter == normalized)
+        {
+            return;
+        }
+
+        _mediaFilter = normalized;
+        _settings.PhotoMediaFilter = normalized;
+        ClearSelection();
+        ApplyFilterAndRebuild();
+        NotifyUiState();
+        await SaveSettingsSafeAsync();
+    }
+
+    private async Task SetSimilarThresholdAsync(string? threshold)
+    {
+        var normalized = threshold?.ToLowerInvariant() switch
+        {
+            "strict" => SimilarPhotoGrouper.StrictDistance,
+            "loose" => SimilarPhotoGrouper.LooseDistance,
+            _ => SimilarPhotoGrouper.StandardDistance
+        };
+        if (_similarThreshold == normalized)
+        {
+            return;
+        }
+
+        _similarThreshold = normalized;
+        if (IsSimilarView)
+        {
+            RegroupSimilarFromFingerprints();
+            ApplyFilterAndRebuild(preserveSelection: true);
+        }
+
         NotifyUiState();
         await Task.CompletedTask;
+    }
+
+    public void CancelSimilarAnalysis()
+    {
+        if (_similarCts is null || !_isAnalyzingSimilar)
+        {
+            return;
+        }
+
+        SimilarProgressText = "正在暂停相似照片分析…";
+        _similarCts.Cancel();
     }
 
     private async Task SetThumbnailSizeAsync(string? size)
@@ -1042,7 +1361,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             }
         }
 
-        PhotoStatusText = favorite ? $"已收藏 {items.Count:N0} 张照片。" : $"已取消收藏 {items.Count:N0} 张照片。";
+        PhotoStatusText = favorite ? $"已收藏 {items.Count:N0} 项。" : $"已取消收藏 {items.Count:N0} 项。";
         if (IsFavoritesView)
         {
             ClearSelection();
@@ -1107,7 +1426,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
 
             await _store.AddToAlbumAsync(albumId, items.Select(item => item.Key));
             await RefreshAlbumsAsync(_selectedAlbumId);
-            PhotoStatusText = $"已将 {items.Count:N0} 张照片加入相簿。";
+            PhotoStatusText = $"已将 {items.Count:N0} 项加入相簿。";
             if (IsAlbumsView)
             {
                 ApplyFilterAndRebuild(preserveSelection: true);
@@ -1132,7 +1451,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         ClearSelection();
         await RefreshAlbumsAsync(album.Id);
         ApplyFilterAndRebuild();
-        PhotoStatusText = "已从相簿移出选中的照片；OneDrive 中的文件未改动。";
+        PhotoStatusText = "已从相簿移出选中内容；OneDrive 中的文件未改动。";
         NotifyUiState();
     }
 
@@ -1249,6 +1568,8 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         var favorites = await _store.GetFavoriteKeysAsync(cancellationToken);
         var albums = await _store.GetAlbumsAsync(cancellationToken);
         _activePhotoCount = stats.ActivePhotos;
+        _activeImageCount = stats.ActiveImages;
+        _activeVideoCount = stats.ActiveVideos;
         _invalidPhotoCount = stats.InvalidPhotos;
         _scanState = stats.Scan;
         _favoriteKeys = new HashSet<string>(favorites, StringComparer.Ordinal);
@@ -1274,8 +1595,47 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         _selectionAnchorKey = null;
         _albums = FilterAlbumsForCurrentDrive(albums);
         RebuildAlbumCards();
+        ResetSimilarState();
+        RebuildMemories();
         ApplyFilterAndRebuild(preserveSelection: true);
         NotifyUiState();
+    }
+
+    private void RebuildMemories()
+    {
+        _memories = PhotoMemoryBuilder.Build(
+            _allByKey.Values.Select(photo => photo.Item),
+            DateTimeOffset.Now);
+        MemoryCards.Clear();
+        foreach (var memory in _memories)
+        {
+            PhotoItemViewModel? cover = null;
+            if (memory.CoverKey is not null)
+            {
+                _allByKey.TryGetValue(memory.CoverKey, out cover);
+            }
+
+            MemoryCards.Add(new PhotoMemoryViewModel(
+                memory.Id,
+                memory.Title,
+                memory.Subtitle,
+                cover,
+                memory.CoverKey,
+                memory.PhotoKeys));
+        }
+    }
+
+    private void ResetSimilarState()
+    {
+        _similarCts?.Cancel();
+        _similarCts = null;
+        _fingerprints = new Dictionary<string, PhotoFingerprint>(StringComparer.Ordinal);
+        _similarGroups = [];
+        _similarVisible = [];
+        _similarAnalyzedForLibrary = false;
+        _isAnalyzingSimilar = false;
+        SimilarSummaryText = string.Empty;
+        SimilarProgressText = string.Empty;
     }
 
     private async Task RefreshAlbumsAsync(string? selectId = null)
@@ -1330,7 +1690,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             AlbumCards.Add(new PhotoAlbumViewModel(
                 album.Id,
                 album.Name,
-                $"{album.ActiveCount:N0} 张",
+                $"{album.ActiveCount:N0} 项",
                 cover,
                 album.CoverKey)
             {
@@ -1348,6 +1708,22 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             ClearSelection(notify: false);
         }
 
+        if (IsMemoriesView)
+        {
+            _filtered = [];
+            _similarVisible = [];
+            Rows.Clear();
+            NotifySelectionChanged();
+            NotifyUiState();
+            return;
+        }
+
+        if (IsSimilarView)
+        {
+            ApplySimilarFilter(preserveSelection);
+            return;
+        }
+
         IEnumerable<PhotoItemViewModel> query = _allByKey.Values;
         if (IsFavoritesView)
         {
@@ -1360,14 +1736,8 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             query = query.Where(photo => keys.Contains(photo.Key));
         }
 
-        if (IsSearchActive)
-        {
-            var term = _searchText.Trim();
-            query = query.Where(photo =>
-                photo.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || photo.FolderDisplayPath.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || photo.Item.Path.Contains(term, StringComparison.OrdinalIgnoreCase));
-        }
+        query = query.Where(MatchesMediaFilter);
+        query = query.Where(MatchesSearch);
 
         query = _sortNewestFirst
             ? query.OrderByDescending(photo => photo.EffectiveDateTime ?? DateTimeOffset.MinValue)
@@ -1386,6 +1756,309 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         NotifyUiState();
     }
 
+    private bool MatchesMediaFilter(PhotoItemViewModel photo) => _mediaFilter switch
+    {
+        "photos" => !photo.IsVideo,
+        "videos" => photo.IsVideo,
+        _ => true
+    };
+
+    private bool MatchesSearch(PhotoItemViewModel photo)
+    {
+        if (!IsSearchActive)
+        {
+            return true;
+        }
+
+        var term = _searchText.Trim();
+        return photo.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
+               || photo.FolderDisplayPath.Contains(term, StringComparison.OrdinalIgnoreCase)
+               || photo.Item.Path.Contains(term, StringComparison.OrdinalIgnoreCase)
+               || (photo.Item.CameraMake?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+               || (photo.Item.CameraModel?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+               || photo.MediaKindLabel.Contains(term, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ApplySimilarFilter(bool preserveSelection)
+    {
+        if (!preserveSelection)
+        {
+            ClearSelection(notify: false);
+        }
+
+        var visibleGroups = new List<(SimilarPhotoGroup Group, List<PhotoItemViewModel> Items)>();
+        var visibleKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var group in _similarGroups)
+        {
+            var items = new List<PhotoItemViewModel>();
+            foreach (var key in group.PhotoKeys)
+            {
+                if (_allByKey.TryGetValue(key, out var viewModel)
+                    && !viewModel.IsVideo
+                    && MatchesSearch(viewModel))
+                {
+                    items.Add(viewModel);
+                }
+            }
+
+            if (items.Count < 2)
+            {
+                continue;
+            }
+
+            if (!_sortNewestFirst)
+            {
+                items.Reverse();
+            }
+
+            visibleGroups.Add((group, items));
+            foreach (var item in items)
+            {
+                visibleKeys.Add(item.Key);
+            }
+        }
+
+        _similarVisible = visibleGroups;
+        _filtered = visibleGroups.SelectMany(entry => entry.Items).ToList();
+        foreach (var key in _selectedKeys.Where(key => !visibleKeys.Contains(key)).ToList())
+        {
+            _selectedKeys.Remove(key);
+            if (_allByKey.TryGetValue(key, out var viewModel))
+            {
+                viewModel.IsSelected = false;
+            }
+        }
+
+        if (_selectedKeys.Count == 0)
+        {
+            _selectionAnchorKey = null;
+        }
+
+        if (_lastViewportWidth <= 0)
+        {
+            ApplyLayoutMetrics(DefaultViewportWidth);
+        }
+
+        Rows.Clear();
+        var columns = Math.Max(1, _lastColumns);
+        for (var groupIndex = 0; groupIndex < visibleGroups.Count; groupIndex++)
+        {
+            var (group, items) = visibleGroups[groupIndex];
+            Rows.Add(new PhotoGridRow
+            {
+                IsHeader = true,
+                HeaderText = $"相似组 {groupIndex + 1} · {items.Count:N0} 张",
+                HeaderCountText = $"最低相似度 {group.SimilarityPercent}%"
+            });
+            for (var index = 0; index < items.Count; index += columns)
+            {
+                Rows.Add(new PhotoGridRow
+                {
+                    Items = items.GetRange(index, Math.Min(columns, items.Count - index))
+                });
+            }
+        }
+
+        SimilarSummaryText = _isAnalyzingSimilar
+            ? $"已发现 {visibleGroups.Count:N0} 组相似照片，正在继续分析…"
+            : visibleGroups.Count > 0
+                ? $"发现 {visibleGroups.Count:N0} 组相似照片 · {_filtered.Count:N0} 张"
+                : _similarAnalyzedForLibrary
+                    ? "没有发现相似照片"
+                    : "尚未完成相似照片分析";
+        NotifySelectionChanged();
+        NotifyUiState();
+    }
+
+    private void RegroupSimilarFromFingerprints()
+    {
+        var candidates = _allByKey.Values
+            .Where(photo => !photo.IsVideo)
+            .OrderByDescending(photo => photo.EffectiveDateTime ?? DateTimeOffset.MinValue)
+            .ThenBy(photo => photo.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(photo => _fingerprints.TryGetValue(photo.Key, out var fingerprint) && IsFingerprintCurrent(fingerprint, photo.Item))
+            .Select(photo => new PhotoFingerprintCandidate(photo.Key, _fingerprints[photo.Key].Hash))
+            .ToList();
+        _similarGroups = SimilarPhotoGrouper.Group(candidates, _similarThreshold);
+    }
+
+    private static bool IsFingerprintCurrent(PhotoFingerprint fingerprint, PhotoItem photo) =>
+        !string.IsNullOrWhiteSpace(photo.ETag)
+        && string.Equals(fingerprint.ETag, photo.ETag, StringComparison.Ordinal);
+
+    private async Task AnalyzeSimilarAsync(bool force)
+    {
+        if (_disposed
+            || _isAnalyzingSimilar
+            || !_initialized
+            || string.IsNullOrWhiteSpace(_driveId)
+            || _initializationError is not null)
+        {
+            return;
+        }
+
+        if (_similarAnalyzedForLibrary && !force)
+        {
+            RegroupSimilarFromFingerprints();
+            ApplyFilterAndRebuild(preserveSelection: true);
+            return;
+        }
+
+        var images = _allByKey.Values
+            .Where(photo => !photo.IsVideo)
+            .Select(photo => photo.Item)
+            .OrderByDescending(item => item.EffectiveDateTime ?? DateTimeOffset.MinValue)
+            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (images.Count == 0)
+        {
+            _fingerprints = new Dictionary<string, PhotoFingerprint>(StringComparer.Ordinal);
+            _similarGroups = [];
+            _similarAnalyzedForLibrary = true;
+            SimilarProgressText = string.Empty;
+            ApplyFilterAndRebuild(preserveSelection: true);
+            NotifyUiState();
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _similarCts?.Cancel();
+        _similarCts = cts;
+        var token = cts.Token;
+        _isAnalyzingSimilar = true;
+        SimilarProgressText = $"正在分析相似照片… 0 / {images.Count:N0}";
+        NotifyUiState();
+        try
+        {
+            var stored = await _store.GetFingerprintsAsync(_driveId, token);
+            var fingerprints = new Dictionary<string, PhotoFingerprint>(StringComparer.Ordinal);
+            foreach (var fingerprint in stored.Values)
+            {
+                fingerprints[fingerprint.PhotoKey] = fingerprint;
+            }
+
+            var pending = images
+                .Where(photo => !stored.TryGetValue(PhotoKey.For(photo.DriveId, photo.ItemId), out var fingerprint)
+                                || !IsFingerprintCurrent(fingerprint, photo))
+                .ToList();
+            var processed = images.Count - pending.Count;
+            var computed = 0;
+            var skipped = 0;
+            SimilarProgressText = $"正在分析相似照片… {processed:N0} / {images.Count:N0}（已计算 {computed:N0}）";
+            using var gate = new SemaphoreSlim(SimilarMaxParallelism, SimilarMaxParallelism);
+            var writesGate = new object();
+            var writes = new List<PhotoFingerprintWrite>();
+            var workers = pending.Select(async photo =>
+            {
+                await gate.WaitAsync(token);
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    var hash = await _thumbnails.ComputeFingerprintAsync(photo, token);
+                    if (hash is { } value)
+                    {
+                        var computedAt = DateTimeOffset.UtcNow;
+                        var write = new PhotoFingerprintWrite(photo.Key, photo.ETag, value, computedAt);
+                        lock (writesGate)
+                        {
+                            writes.Add(write);
+                            fingerprints[photo.Key] = new PhotoFingerprint(photo.Key, write.ETag, value, computedAt);
+                        }
+
+                        Interlocked.Increment(ref computed);
+                    }
+                    else
+                    {
+                        Interlocked.Increment(ref skipped);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    Interlocked.Increment(ref skipped);
+                    AppLog.Info("Photo fingerprint worker failed: " + ex.GetType().Name);
+                }
+                finally
+                {
+                    gate.Release();
+                    var done = Interlocked.Increment(ref processed);
+                    SimilarProgressText = $"正在分析相似照片… {done:N0} / {images.Count:N0}（已计算 {Interlocked.CompareExchange(ref computed, 0, 0):N0}）";
+                }
+            }).ToArray();
+
+            try
+            {
+                await Task.WhenAll(workers);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            List<PhotoFingerprintWrite> toSave;
+            lock (writesGate)
+            {
+                toSave = writes.ToList();
+            }
+
+            if (toSave.Count > 0)
+            {
+                await _store.SaveFingerprintsAsync(toSave, CancellationToken.None);
+            }
+
+            if (!_disposed && ReferenceEquals(_similarCts, cts))
+            {
+                _fingerprints = fingerprints;
+                var completed = !token.IsCancellationRequested;
+                _similarAnalyzedForLibrary = completed;
+                SimilarProgressText = completed
+                    ? string.Empty
+                    : "分析已暂停：已计算的指纹已保存，再次进入“相似”或点击“重新分析”可继续。";
+                RegroupSimilarFromFingerprints();
+            }
+
+            AppLog.Info(
+                $"Similar photo analysis {(token.IsCancellationRequested ? "paused" : "completed")}: "
+                + $"{images.Count} images, {toSave.Count} fingerprints saved, {skipped} skipped.");
+        }
+        catch (OperationCanceledException)
+        {
+            if (ReferenceEquals(_similarCts, cts))
+            {
+                _similarAnalyzedForLibrary = false;
+                RegroupSimilarFromFingerprints();
+                SimilarProgressText = "分析已暂停：已计算的指纹已保存，再次进入“相似”或点击“重新分析”可继续。";
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            AppLog.Info("Similar photo analysis failed: " + ex.GetType().Name);
+            if (ReferenceEquals(_similarCts, cts))
+            {
+                _similarAnalyzedForLibrary = false;
+                RegroupSimilarFromFingerprints();
+                SimilarProgressText = "分析相似照片失败：" + PhotoScanFailure.MessageFor(PhotoScanFailure.Classify(ex));
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_similarCts, cts))
+            {
+                _similarCts = null;
+                _isAnalyzingSimilar = false;
+            }
+
+            cts.Dispose();
+            if (!_disposed)
+            {
+                ApplyFilterAndRebuild(preserveSelection: true);
+                NotifyUiState();
+            }
+        }
+    }
+
     private void RebuildRows()
     {
         Rows.Clear();
@@ -1397,7 +2070,9 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
             {
                 IsHeader = true,
                 HeaderText = group.Key,
-                HeaderCountText = $"{items.Count:N0} 张"
+                HeaderCountText = FormatMediaCounts(
+                    items.Count(photo => !photo.IsVideo),
+                    items.Count(photo => photo.IsVideo))
             });
             for (var index = 0; index < items.Count; index += columns)
             {
@@ -1407,6 +2082,18 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
                 });
             }
         }
+    }
+
+    private static string FormatMediaCounts(int images, int videos)
+    {
+        if (videos <= 0)
+        {
+            return $"{images:N0} 张";
+        }
+
+        return images <= 0
+            ? $"{videos:N0} 个视频"
+            : $"{images:N0} 张照片 · {videos:N0} 个视频";
     }
 
     private void ApplyLayoutMetrics(double? viewportWidth = null)
@@ -1439,7 +2126,7 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         _progressScannedFolders = Math.Max(_progressScannedFolders, progress.ScannedFolders);
         _progressFoundPhotos = Math.Max(_progressFoundPhotos, progress.FoundPhotos);
         ScanProgressText =
-            $"正在扫描… 已扫描 {_progressScannedFolders:N0} 个文件夹 / 找到 {_progressFoundPhotos:N0} 张照片";
+            $"正在扫描… 已扫描 {_progressScannedFolders:N0} 个文件夹 / 找到 {_progressFoundPhotos:N0} 项";
     }
 
     private async Task SaveSettingsSafeAsync()
@@ -1464,6 +2151,16 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         };
     }
 
+    private static string NormalizeMediaFilter(string? value)
+    {
+        return value?.ToLowerInvariant() switch
+        {
+            "photos" => "photos",
+            "videos" => "videos",
+            _ => "all"
+        };
+    }
+
     private void NotifySelectionChanged()
     {
         OnPropertyChanged(nameof(SelectedCount));
@@ -1478,6 +2175,19 @@ public sealed class PhotoLibraryViewModel : ObservableObject, IPhotoViewerHost, 
         OnPropertyChanged(nameof(IsGalleryView));
         OnPropertyChanged(nameof(IsFavoritesView));
         OnPropertyChanged(nameof(IsAlbumsView));
+        OnPropertyChanged(nameof(IsMemoriesView));
+        OnPropertyChanged(nameof(IsSimilarView));
+        OnPropertyChanged(nameof(IsFilterAll));
+        OnPropertyChanged(nameof(IsFilterPhotos));
+        OnPropertyChanged(nameof(IsFilterVideos));
+        OnPropertyChanged(nameof(MediaFilterLabel));
+        OnPropertyChanged(nameof(IsAnalyzingSimilar));
+        OnPropertyChanged(nameof(IsSimilarStrict));
+        OnPropertyChanged(nameof(IsSimilarStandard));
+        OnPropertyChanged(nameof(IsSimilarLoose));
+        OnPropertyChanged(nameof(HasMemories));
+        OnPropertyChanged(nameof(ShowMemoriesEmpty));
+        OnPropertyChanged(nameof(MemoriesEmptyDescription));
         OnPropertyChanged(nameof(IsSmallThumbnails));
         OnPropertyChanged(nameof(IsMediumThumbnails));
         OnPropertyChanged(nameof(IsLargeThumbnails));

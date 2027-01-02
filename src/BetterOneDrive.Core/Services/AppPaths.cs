@@ -9,9 +9,23 @@ public interface IAppPaths
 
 public sealed class DefaultAppPaths : IAppPaths
 {
+    /// <summary>Optional isolation hook for local smoke tests and portable runs.</summary>
+    public const string DataDirectoryOverrideVariable = "BETTERONEDRIVE_DATA_DIR";
+
     public DefaultAppPaths(string? dataDirectory = null)
     {
-        DataDirectory = dataDirectory ?? Path.Combine(
+        DataDirectory = dataDirectory ?? ResolveDataDirectory();
+    }
+
+    private static string ResolveDataDirectory()
+    {
+        var overrideDirectory = Environment.GetEnvironmentVariable(DataDirectoryOverrideVariable);
+        if (!string.IsNullOrWhiteSpace(overrideDirectory))
+        {
+            return Path.GetFullPath(overrideDirectory);
+        }
+
+        return Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "BetterOneDrive");
     }

@@ -834,17 +834,23 @@
                   <StackPanel Orientation="Horizontal" Spacing="2">
                     <Button Classes="segment" Content="图库" Classes.selected="{Binding IsGalleryView}"
                             Command="{Binding SetSubViewCommand}" CommandParameter="gallery"
-                            Height="30" Padding="15,0" CornerRadius="10" FontSize="13" />
+                            Height="30" Padding="12,0" CornerRadius="10" FontSize="12.5" />
                     <Button Classes="segment" Content="收藏" Classes.selected="{Binding IsFavoritesView}"
                             Command="{Binding SetSubViewCommand}" CommandParameter="favorites"
-                            Height="30" Padding="15,0" CornerRadius="10" FontSize="13" />
+                            Height="30" Padding="12,0" CornerRadius="10" FontSize="12.5" />
                     <Button Classes="segment" Content="相簿" Classes.selected="{Binding IsAlbumsView}"
                             Command="{Binding SetSubViewCommand}" CommandParameter="albums"
-                            Height="30" Padding="15,0" CornerRadius="10" FontSize="13" />
+                            Height="30" Padding="12,0" CornerRadius="10" FontSize="12.5" />
+                    <Button Classes="segment" Content="回忆" Classes.selected="{Binding IsMemoriesView}"
+                            Command="{Binding SetSubViewCommand}" CommandParameter="memories"
+                            Height="30" Padding="12,0" CornerRadius="10" FontSize="12.5" />
+                    <Button Classes="segment" Content="相似" Classes.selected="{Binding IsSimilarView}"
+                            Command="{Binding SetSubViewCommand}" CommandParameter="similar"
+                            Height="30" Padding="12,0" CornerRadius="10" FontSize="12.5" />
                   </StackPanel>
                 </Border>
 
-                <Border Grid.Column="1" Height="32" Width="256" Margin="12,0"
+                <Border Grid.Column="1" Height="32" Width="236" Margin="10,0"
                         HorizontalAlignment="Right" VerticalAlignment="Center"
                         Background="{DynamicResource FieldBrush}"
                         BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
@@ -854,8 +860,8 @@
                           Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
                           Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
                     <TextBox Grid.Column="1" Classes="searchInput" Text="{Binding SearchText, Mode=TwoWay}"
-                             Watermark="搜索照片或文件夹" Margin="8,0" VerticalAlignment="Center"
-                             AutomationProperties.Name="搜索照片" />
+                             Watermark="搜索名称、文件夹或相机" Margin="8,0" VerticalAlignment="Center"
+                             AutomationProperties.Name="搜索照片和视频" />
                     <Button Grid.Column="2" Classes="icon" Width="24" Height="24" Padding="0"
                             Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearchActive}"
                             ToolTip.Tip="清除搜索" AutomationProperties.Name="清除搜索">
@@ -897,6 +903,22 @@
                                       HorizontalAlignment="Stretch" Height="28" CornerRadius="9" />
                               <Button Grid.Column="2" Classes="segment" Classes.selected="{Binding IsLargeThumbnails}"
                                       Content="大" Command="{Binding SetThumbnailSizeCommand}" CommandParameter="large"
+                                      HorizontalAlignment="Stretch" Height="28" CornerRadius="9" />
+                            </Grid>
+                          </Border>
+                        </StackPanel>
+                        <StackPanel Spacing="7">
+                          <TextBlock Text="类型" Classes="columnHeader" />
+                          <Border Classes="segmentedTrack" CornerRadius="12" Padding="3">
+                            <Grid ColumnDefinitions="*,*,*">
+                              <Button Classes="segment" Classes.selected="{Binding IsFilterAll}"
+                                      Content="全部" Command="{Binding SetMediaFilterCommand}" CommandParameter="all"
+                                      HorizontalAlignment="Stretch" Height="28" CornerRadius="9" />
+                              <Button Grid.Column="1" Classes="segment" Classes.selected="{Binding IsFilterPhotos}"
+                                      Content="照片" Command="{Binding SetMediaFilterCommand}" CommandParameter="photos"
+                                      HorizontalAlignment="Stretch" Height="28" CornerRadius="9" />
+                              <Button Grid.Column="2" Classes="segment" Classes.selected="{Binding IsFilterVideos}"
+                                      Content="视频" Command="{Binding SetMediaFilterCommand}" CommandParameter="videos"
                                       HorizontalAlignment="Stretch" Height="28" CornerRadius="9" />
                             </Grid>
                           </Border>
@@ -993,8 +1015,106 @@
               </Grid>
             </Grid>
 
+            <!-- Memories: time-based cards built only from the local index. -->
+            <Grid Grid.Row="3" Margin="2,6,2,8" IsVisible="{Binding IsMemoriesView}">
+              <StackPanel IsVisible="{Binding ShowMemoriesEmpty}" HorizontalAlignment="Center"
+                          VerticalAlignment="Center" Spacing="8" MaxWidth="440" Margin="0,18">
+                <Border Width="48" Height="48" CornerRadius="15" Background="{DynamicResource SurfaceAltBrush}"
+                        HorizontalAlignment="Center">
+                  <Path Data="{x:Static icons:IconoirIcons.Time}" Stroke="{DynamicResource TextMutedBrush}"
+                        StrokeThickness="1.6" Width="22" Height="22" Stretch="Uniform" />
+                </Border>
+                <TextBlock Text="还没有回忆" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding MemoriesEmptyDescription}" Classes="muted" TextAlignment="Center"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+              <ScrollViewer IsVisible="{Binding HasMemories}"
+                            HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding MemoryCards}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="14" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Classes="ghost" Width="248" Height="192" MinHeight="0" Padding="0"
+                              HorizontalContentAlignment="Stretch"
+                              Tag="{Binding Id}" Click="OnMemoryCardClick"
+                              AttachedToVisualTree="OnMemoryCardAttached"
+                              DetachedFromVisualTree="OnMemoryCardDetached"
+                              DataContextChanged="OnMemoryCardDataContextChanged"
+                              ToolTip.Tip="{Binding Title}">
+                        <StackPanel Spacing="7" Width="240">
+                          <Border Width="240" Height="136" CornerRadius="18" ClipToBounds="True"
+                                  Background="{DynamicResource SurfaceAltBrush}">
+                            <Grid>
+                              <Path Data="{x:Static icons:IconoirIcons.Time}" Stroke="{DynamicResource TextMutedBrush}"
+                                    StrokeThickness="1.6" Width="28" Height="28" Stretch="Uniform"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsVisible="{Binding !HasCover}" />
+                              <Image Source="{Binding Cover.Thumbnail}" Stretch="UniformToFill"
+                                     IsVisible="{Binding HasCover}" />
+                            </Grid>
+                          </Border>
+                          <StackPanel Spacing="1" Margin="2,0">
+                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" Classes="caption"
+                                       TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+
+            <!-- Similar photos: local fingerprint groups with an adjustable threshold. -->
+            <Border Grid.Row="3" IsVisible="{Binding IsSimilarView}" Margin="0,4,0,8"
+                    Padding="14,10" Background="{DynamicResource SurfaceAltBrush}"
+                    BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1" CornerRadius="16">
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Spacing="3" VerticalAlignment="Center">
+                  <TextBlock Text="相似照片" FontSize="13" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding SimilarSummaryText}" Classes="caption"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding SimilarProgressText}" FontSize="11.5"
+                             Foreground="{DynamicResource AccentTextBrush}"
+                             IsVisible="{Binding HasSimilarMessage}" TextWrapping="Wrap" />
+                  <ProgressBar IsIndeterminate="True" Height="3" Width="180" HorizontalAlignment="Left"
+                               IsVisible="{Binding IsAnalyzingSimilar}" />
+                </StackPanel>
+                <Border Grid.Column="1" Classes="segmentedTrack" CornerRadius="11" Padding="3"
+                        Margin="10,0" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="segment" Content="严格" Classes.selected="{Binding IsSimilarStrict}"
+                            Command="{Binding SetSimilarThresholdCommand}" CommandParameter="strict"
+                            Height="28" Padding="11,0" CornerRadius="9" FontSize="12"
+                            ToolTip.Tip="最相似的一组（差异 ≤ 6/64）" />
+                    <Button Classes="segment" Content="标准" Classes.selected="{Binding IsSimilarStandard}"
+                            Command="{Binding SetSimilarThresholdCommand}" CommandParameter="standard"
+                            Height="28" Padding="11,0" CornerRadius="9" FontSize="12"
+                            ToolTip.Tip="推荐的相似度（差异 ≤ 10/64）" />
+                    <Button Classes="segment" Content="宽松" Classes.selected="{Binding IsSimilarLoose}"
+                            Command="{Binding SetSimilarThresholdCommand}" CommandParameter="loose"
+                            Height="28" Padding="11,0" CornerRadius="9" FontSize="12"
+                            ToolTip.Tip="找出更多近似照片（差异 ≤ 14/64）" />
+                  </StackPanel>
+                </Border>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <Button Classes="secondary" Content="重新分析" Command="{Binding AnalyzeSimilarCommand}"
+                          IsEnabled="{Binding !IsAnalyzingSimilar}" Height="30" Padding="10,0" CornerRadius="10"
+                          ToolTip.Tip="只补算缺失或已变化的指纹，不会修改 OneDrive" />
+                  <Button Classes="secondary" Content="暂停" Command="{Binding CancelSimilarCommand}"
+                          IsVisible="{Binding IsAnalyzingSimilar}" Height="30" Padding="10,0" CornerRadius="10" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
             <!-- Grid + empty/error states + fixed selection bar. -->
-            <Grid Grid.Row="4" RowDefinitions="*,Auto">
+            <Grid Grid.Row="4" RowDefinitions="*,Auto" IsVisible="{Binding !IsMemoriesView}">
               <Grid Grid.Row="0">
                 <ListBox x:Name="PhotoGridList" ItemsSource="{Binding Rows}" IsVisible="{Binding ShowGrid}"
                          SelectionMode="Single" Classes="photoGrid" Background="Transparent"
@@ -1039,11 +1159,32 @@
                                         Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5"
                                         Width="28" Height="28" Stretch="Uniform"
                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        IsVisible="{Binding !HasThumbnail}" />
+                                        IsVisible="{Binding ShowImagePlaceholder}" />
+                                  <Border Width="46" Height="46" CornerRadius="23"
+                                          Background="{DynamicResource FloatingBrush}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsVisible="{Binding ShowVideoPlaceholder}">
+                                    <Path Data="M8 5v14l11-7z" Fill="{DynamicResource PrimaryTextBrush}"
+                                          Width="20" Height="20" Stretch="Uniform"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Margin="3,0,0,0" />
+                                  </Border>
                                   <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
                                          IsVisible="{Binding HasThumbnail}" />
                                   <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2.5"
                                           CornerRadius="12" IsVisible="{Binding IsSelected}" />
+                                  <!-- Video badge: a play glyph and the duration (or just 视频 when unknown). -->
+                                  <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="7"
+                                          Background="{DynamicResource FloatingBrush}" CornerRadius="9"
+                                          Padding="7,3" IsVisible="{Binding IsVideo}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                      <Path Data="M8 5v14l11-7z" Fill="{DynamicResource PrimaryTextBrush}"
+                                            Width="9" Height="9" Stretch="Uniform" VerticalAlignment="Center" />
+                                      <TextBlock Text="{Binding VideoBadgeText}" FontSize="10.5" FontWeight="SemiBold"
+                                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                                 VerticalAlignment="Center" />
+                                    </StackPanel>
+                                  </Border>
                                   <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
                                           Width="22" Height="22" CornerRadius="11"
                                           Background="{DynamicResource AccentFillBrush}"
@@ -1077,11 +1218,11 @@
                     <Path Data="{x:Static icons:IconoirIcons.Eye}" Stroke="{DynamicResource TextMutedBrush}"
                           StrokeThickness="1.6" Width="28" Height="28" Stretch="Uniform" />
                   </Border>
-                  <TextBlock Text="从 OneDrive 整理你的照片" FontSize="15" FontWeight="SemiBold"
+                  <TextBlock Text="从 OneDrive 整理你的照片与视频" FontSize="15" FontWeight="SemiBold"
                              HorizontalAlignment="Center" />
-                  <TextBlock Text="扫描当前登录账号的整个文件树，按拍摄时间（没有则回退）分月展示。只读、不修改 OneDrive；索引与收藏只保存在本机。"
+                  <TextBlock Text="扫描当前登录账号的整个文件树，按拍摄时间（没有则回退）分月展示照片与视频；视频可流式播放。照片库只读、不修改 OneDrive；索引、收藏、相簿、回忆与相似指纹只保存在本机。"
                              Classes="muted" TextAlignment="Center" TextWrapping="Wrap" />
-                  <Button Classes="primary" Content="扫描 OneDrive 照片" Command="{Binding ScanCommand}"
+                  <Button Classes="primary" Content="扫描 OneDrive 照片与视频" Command="{Binding ScanCommand}"
                           HorizontalAlignment="Center" Margin="0,4,0,0" />
                 </StackPanel>
 
@@ -1103,7 +1244,7 @@
                     <Path Data="{x:Static icons:IconoirIcons.Warning}" Stroke="{DynamicResource DangerBrush}"
                           StrokeThickness="1.6" Width="28" Height="28" Stretch="Uniform" />
                   </Border>
-                  <TextBlock Text="无法读取照片" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                  <TextBlock Text="无法读取照片库" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
                   <TextBlock Text="{Binding ScanErrorText}" Classes="muted" TextAlignment="Center"
                              TextWrapping="Wrap" />
                   <Button Classes="primary" Content="重试扫描" Command="{Binding ScanCommand}"

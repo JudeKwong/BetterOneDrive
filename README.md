@@ -4,7 +4,7 @@
 
 > 第三方 Microsoft OneDrive 客户端（非官方），采用 Liquid Glass 材质与 Emil Kowalski 的设计工程原则，默认跟随系统外观。正式支持 **Windows x64**；Android 与 macOS 为文件管理基础版（见“平台状态”与“已知限制”）。
 
-当前版本：**1.0.8**（正式版，已发布到 [GitHub Releases](https://github.com/JudeKwong/BetterOneDrive/releases/tag/v1.0.8)；在 beta12 基础上一次交付传输续传与校验、网络条件感知、同步历史与回滚、多账号会话切换，以及空间清理、文件管理效率与快捷入口三组全部功能，并新增 Android、macOS 基础版）。
+当前正式版本：**1.0.9**（已发布到 [GitHub Releases](https://github.com/JudeKwong/BetterOneDrive/releases/tag/v1.0.9)；在 1.0.8 基础上交付**照片库 2.0**——视频进入图库并可流式播放、类型筛选、灯箱幻灯片、时间线「回忆」与相似照片发现；Android 登录改用手机版 OneDrive / Microsoft 登录页并增强手机版令牌读取；Android、macOS 基础版随正式版提供）。
 
 > 视觉方向参考 [emilkowalski/skills](https://github.com/emilkowalski/skills)：克制的层级、精确的字号与间距、可中断的按压反馈。
 > Liquid Glass 材质实现自 [JudeKwong/LiquidGlass](https://github.com/JudeKwong/LiquidGlass)（MIT）的逐像素规范，
@@ -15,6 +15,12 @@
 - 官网：[betteronedrive.JudeKwong.com](https://betteronedrive.JudeKwong.com/)
 - 下载：[GitHub Releases](https://github.com/JudeKwong/BetterOneDrive/releases/latest)
 - 源代码：[GitHub 仓库](https://github.com/JudeKwong/BetterOneDrive)
+
+> **1.0.9 正式版状态（2027-01-03 发布）**
+>
+> **照片库 2.0（Windows）**：视频与图片统一进入按月时间线（视频角标、时长、可搜索 / 收藏 / 加入相簿）；「视图」增加全部 / 仅照片 / 仅视频筛选并持久化；搜索支持相机型号；灯箱增加幻灯片（空格键切换，4 秒自动切换并循环）；新增「回忆」视图（那年今日 / 往年本月 / 最近 30 天，本地生成）；新增「相似」视图（本机 64 位 dHash 感知指纹，严格 / 标准 / 宽松阈值，增量分析可暂停，指纹持久化到 `photos.db`，只读发现不删除）；图库视频在现有流式媒体播放器中播放，并修复视频切换上一段 / 下一段时页面停在旧画面。**Android**：登录直接打开 Microsoft 手机登录端点，并同时兼容 `localStorage` 与 `sessionStorage` 令牌键。照片库仍然只读，不修改 OneDrive。
+>
+> Release 构建 0 警告 0 错误，Core 单元测试 154/154 通过；新增 8 项照片库测试（视频识别与工厂、视频索引与统计、旧库迁移与深层重扫、指纹存取与清理、dHash、相似分组、回忆）。GitHub Release `v1.0.9` 上传全部平台资产（Windows x64 单文件、Android 通用 APK、macOS arm64 / x64 压缩包）；本地 `releases/1.0.9/` 仅保留 Windows x64 单文件、`THIRD-PARTY-NOTICES.md` 与 `licenses/`。详见 [CHANGELOG.md](CHANGELOG.md) 与“已知限制”。
 
 > **1.0.8 正式版状态（2027-01-01 发布）**
 >
@@ -116,15 +122,16 @@
 - **文件管理与效率（1.0.8）**：多标签页、双窗格左右对拷、快速访问（固定文件夹 / 文件）、批量重命名（前缀 / 后缀 / 替换 / 正则 / 模板 / 序号、实时预览与校验）、高级搜索筛选与保存的搜索、压缩包（ZIP / RAR / 7Z / TAR 等）列表预览与“解压到 OneDrive”、本地 Office（docx / xlsx / pptx）文本预览、Markdown 渲染、代码高亮、文本编辑并保存回 OneDrive。
 - **快捷入口与系统集成（1.0.8）**：区域截图并上传（可自动复制分享链接）、上传剪贴板图片、全局快捷键、Ctrl+K 命令面板、置顶“上传投放窗”拖放上传、任务栏进度与托盘进度分别独立开关。
 - **资源管理器云状态图标（1.0.8，可选）**：`src/BetterOneDrive.ShellOverlay` 提供三个 Explorer 图标叠加层处理器（已同步 / 冲突 / 失败），同步时把每个文件的状态写入本机 `shell-overlay.json`；通过 `scripts/Register-ShellOverlay.ps1` 按需注册（管理员、需重启或重新登录 Explorer 后生效，默认不启用）。
-- **Android 基础版（1.0.8）**：原生 Android 应用，通过系统 WebView 登录 Microsoft 账户并复用 Core 的 OneDrive 客户端；支持多账号会话保存 / 切换 / 添加（Keystore AES-GCM 加密）、网络状态与“仅 Wi-Fi 传输”开关、浏览、上传、下载、新建文件夹、移入回收站、回收站还原 / 永久删除、“照片”缩略图列表（最多 300 张，可点击下载）与存储分析摘要。
-- **macOS 基础版（1.0.8）**：独立 Avalonia 桌面应用，使用系统浏览器 OAuth PKCE（自填 Entra 公共客户端 ID）与 Microsoft Graph；支持登录 / 退出、文件浏览、文件搜索、上传、下载、新建文件夹与移入回收站。
+- **Android 基础版（1.0.9）**：原生 Android 应用，通过系统 WebView 登录 Microsoft 账户并复用 Core 的 OneDrive 客户端；支持多账号会话保存 / 切换 / 添加（Keystore AES-GCM 加密）、网络状态与“仅 Wi-Fi 传输”开关、浏览、上传、下载、新建文件夹、移入回收站、回收站还原 / 永久删除、“照片”缩略图列表（最多 300 张，可点击下载）与存储分析摘要。1.0.9 起登录直接打开 Microsoft 手机登录端点 `login.live.com/login.srf`，并同时扫描 `localStorage` 与 `sessionStorage` 中的 `Identity.OAuth.*` 令牌条目。
+- **macOS 基础版（1.0.9）**：独立 Avalonia 桌面应用，使用系统浏览器 OAuth PKCE（自填 Entra 公共客户端 ID）与 Microsoft Graph；支持登录 / 退出、文件浏览、文件搜索、上传、下载、新建文件夹与移入回收站。
 - **浏览器 Cookie 登录**：WebView2 打开 Microsoft 官方登录页，不接触密码；不需要应用程序 ID、租户或 Entra 注册。
 - **浏览器会话复用**：启动后检测 Chrome、Edge、Brave、Chromium、Vivaldi、Opera、Opera GX 和 Firefox 中的 OneDrive / Microsoft Cookie；检测到账号时在独立登录面板中显示邮箱、浏览器和配置，由你选择“使用此账号”或“登录其他 Microsoft 账户”，不会直接跳到 OneDrive 网页。
 - **可恢复的登录界面**：账号检测、连接、取消、失败重试都在同一面板完成；保留已检测到的账号，不用因为一次失败重新开始。
 - **登录自动完成**：登录窗口持续检测 OneDrive 网页会话，检测到有效令牌与 Cookie 后自动关闭并进入文件管理器，无需手动点击“完成登录”。
 - **原生文件管理**：我的文件、照片、回收站、同步空间和传输任务。
-- **OneDrive 照片库（只读）**：只读递归扫描当前账号自己的文件树；图库 / 收藏 / 相簿、搜索、排序、缩略图大小、多选批量收藏与加入相簿；分页增量扫描可取消、可续扫；收藏和相簿仅存本机。
-- **统一原生灯箱查看器**：照片库与文件管理器共用；按需加载原图、方向键在当前筛选列表切换、鼠标指针锚定的滚轮 / 按钮缩放、拖动、快速拖动惯性、缩放后覆盖滚动条直达任意边缘、双击缩放、适应窗口并显示实际缩放百分比；缩放与平移统一由归一化视口中心驱动，左右上下四边均可到达。失败可重试；HEIC / TIFF 等本机不识别的格式回退到 OneDrive 最大缩略图并标明非原图。
+- **OneDrive 照片库 2.0（只读，1.0.9）**：只读递归扫描当前账号自己的文件树，照片与视频统一进入按拍摄时间（没有则回退）分月的时间线；视频显示时长角标，可搜索、收藏、加入相簿；「视图」支持全部 / 仅照片 / 仅视频筛选并持久化；搜索名称、文件夹路径与相机型号；「回忆」按那年今日、往年本月与最近 30 天自动生成卡片；「相似」用本机 64 位感知哈希（dHash）分组发现相似照片，严格 / 标准 / 宽松阈值可调，指纹与缩略图只保存在本机；分页增量扫描可取消、可续扫。
+- **视频流式播放（1.0.9）**：在图库双击视频，用独立媒体播放器按需流式播放（本地 Range 预览服务，不整段下载后再播）；序列为当前筛选结果中的视频，支持上一段 / 下一段与在 OneDrive 网页中打开。无法在线解码的格式会显示播放错误，可从窗口菜单转到 OneDrive。
+- **统一原生灯箱查看器**：照片库与文件管理器共用；按需加载原图、方向键在当前筛选列表切换、鼠标指针锚定的滚轮 / 按钮缩放、拖动、快速拖动惯性、缩放后覆盖滚动条直达任意边缘、双击缩放、适应窗口并显示实际缩放百分比；1.0.9 增加「幻灯片」按钮与空格键切换（4 秒自动切换并循环）；失败可重试；HEIC / TIFF 等本机不识别的格式回退到 OneDrive 最大缩略图并标明非原图。
 - **照片设置**：设置 → 照片显示上次扫描时间、重新扫描、失效条目清理、缩略图缓存占用 / 清理，以及需要二次确认的索引重建。
 - **多选与批量操作**：Ctrl / Shift 多选，批量下载、移动、复制、剪切、删除。
 - **资源管理器式操作**：拖拽移动、上传文件/文件夹、右键菜单、剪切/复制/粘贴、重命名、删除、前进/后退和路径跳转。
@@ -182,11 +189,11 @@
 
 ## 功能说明
 
-| 功能 | 1.0.8beta12 |
+| 功能 | 1.0.9 |
 | --- | --- |
 | 浏览文件夹 / 面包屑 / 前进后退 | ✅ |
-| OneDrive 照片库 / 收藏 / 相簿（只读，本机索引） | ✅ |
-| 照片查看器（缩放 / 拖动 / 方向键 / 按需原图） | ✅ |
+| 照片库 / 收藏 / 相簿 / 回忆 / 相似照片（只读，本机索引） | ✅ |
+| 照片灯箱（缩放 / 拖动 / 方向键 / 幻灯片）与视频流式播放 | ✅ |
 | 当前目录筛选 / 全局搜索 | ✅ |
 | 拖拽上传 / 文件上传 / 文件夹上传 | ✅ |
 | 多选 / 批量下载、移动、复制、剪切、删除 | ✅ |
@@ -196,8 +203,7 @@
 | 文本 / 代码预览 | ✅ |
 | 图片 / PDF / 音频 / 视频预览与媒体切换 | ✅ |
 | Office 在线预览 | ✅ WebView2 内嵌 OneDrive 页面 |
-| ZIP 在线查看 | ✅ |
-| RAR / 7Z / TAR 在线查看 | ⚠️ 提示使用本地应用 |
+| ZIP / RAR / 7Z / TAR 查看与解压到 OneDrive | ✅ |
 | 标签 / 文件详情 / 版本历史 | ✅ |
 | 分享链接、有效期、密码和权限管理 | ✅ 取决于 OneDrive 网页接口 |
 | 文件夹同步 | ✅ 保守同步，不传播删除 |
@@ -218,8 +224,8 @@
 - **不记录敏感值**：日志只记录会话是否存在、Cookie 数量、令牌过期时间等元数据，不记录 Cookie 值、令牌值或文件内容。
 - **预览缓存**：本次运行的媒体分块缓存在本机独立目录，软件关闭时自动清理；Viewer 使用仅绑定 `127.0.0.1` 的本地临时服务。
 - **预览缓存**：图片按 4 MiB 分块缓存在本次会话的 `%LOCALAPPDATA%\BetterOneDrive\PreviewCache\session-*\` 下，软件正常关闭时清理；PDF/音频/视频的 WebView2 profile 也放在对应会话目录中，每次运行独立。旧版本遗留的 `%LOCALAPPDATA%\BetterOneDrive\PreviewWebView2` 不再使用，可手动删除。
-- **照片库本地数据**：索引数据库与缩略图位于 `%LOCALAPPDATA%\BetterOneDrive\photos\`（`photos.db`、`thumbs\`）；收藏和相簿只是本机索引中的记录，不会写入 OneDrive，也不会进入发布目录。原图只在查看时按需下载到 `photos\viewer-tmp\` 临时会话目录，解码后删除，不做永久保存；缩略图缓存有容量上限。
-- **照片只读边界**：照片模块只读取当前登录账号的 `/drive/root` 及其子目录，不扫描本机文件夹、回收站或“共享给我”；不提供删除、移动、重命名、修改或上传操作。接口时间 / EXIF 元数据缺失时会明确标注“接口未提供”，不会把上传时间当作拍摄时间。
+- **照片库本地数据**：索引数据库与缩略图位于 `%LOCALAPPDATA%\BetterOneDrive\photos\`（`photos.db`、`thumbs\`）；收藏、相簿、视频时长与索引、以及 2.0 的感知指纹（`photo_fingerprints` 表）只是本机记录，不会写入 OneDrive，也不会进入发布目录。原图只在查看时按需下载到 `photos\viewer-tmp\` 临时会话目录，解码后删除，不做永久保存；缩略图缓存有容量上限。回忆卡片由索引中的时间戳在内存中生成，不保存文件名。
+- **照片只读边界**：照片模块只读取当前登录账号的 `/drive/root` 及其子目录，不扫描本机文件夹、回收站或“共享给我”；照片库 2.0 仍不提供删除、移动、重命名、修改或上传操作。相似照片只在本地比对缩略图 dHash 指纹（不发送到任何服务器），只做发现与灯箱查看，不提供删除或清理；视频播放经本机回环 Range 服务按需读取。接口时间 / EXIF 元数据缺失时会明确标注“接口未提供”，不会把上传时间当作拍摄时间。
 - **照片日志脱敏**：照片相关日志只记录异常类型、数量和操作类别，不记录照片文件名、完整路径、Cookie 或令牌。
 - **不包含遥测、广告或第三方分析 SDK**。
 - **文件内容只在你的设备与 Microsoft 服务之间传输**。
@@ -275,9 +281,9 @@ BetterOneDrive/
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Windows x64 | ✅ 1.0.8（正式版） | 单文件自包含；WebView2 登录；原生文件管理；液态玻璃；1.0.8 全部新功能 |
-| macOS | 🚧 基础版（1.0.8，osx-arm64 / osx-x64，未实机验证） | 独立 Avalonia 应用 `src/BetterOneDrive.Mac`：OAuth PKCE + Graph API，需自填 Entra 公共客户端 ID；浏览 / 上传 / 下载 / 新建文件夹 / 移入回收站；`.app`（osx-arm64 / osx-x64）从 Windows 交叉发布，未签名未公证，未在 Mac 上运行验证 |
-| Android | 🚧 基础版（1.0.8，已真机启动冒烟） | 原生 Android 应用（`src/BetterOneDrive.Android`，API 24+，目标 API 34）：系统 WebView 登录、多账号切换 / 添加、仅 Wi-Fi 传输开关、文件浏览 / 上传 / 下载 / 新建文件夹 / 回收站（还原 / 永久删除）/ 照片缩略图列表 / 存储分析摘要；相册收藏、同步、后台传输等尚未移植 |
+| Windows x64 | ✅ 1.0.9（正式版） | 单文件自包含；WebView2 登录；原生文件管理；液态玻璃；照片库 2.0 与 1.0.8 全部功能 |
+| macOS | 🚧 基础版（1.0.9，osx-arm64 / osx-x64，未实机验证） | 独立 Avalonia 应用 `src/BetterOneDrive.Mac`：OAuth PKCE + Graph API，需自填 Entra 公共客户端 ID；浏览 / 上传 / 下载 / 新建文件夹 / 移入回收站；`.app`（osx-arm64 / osx-x64）从 Windows 交叉发布，未签名未公证，未在 Mac 上运行验证；不包含照片库 2.0 |
+| Android | 🚧 基础版（1.0.9，已真机启动冒烟） | 原生 Android 应用（`src/BetterOneDrive.Android`，API 24+，目标 API 34）：系统 WebView 登录（1.0.9 直接打开 Microsoft 手机登录端点并兼容 `localStorage` / `sessionStorage` 令牌键）、多账号切换 / 添加、仅 Wi-Fi 传输开关、文件浏览 / 上传 / 下载 / 新建文件夹 / 回收站（还原 / 永久删除）/ 照片缩略图列表 / 存储分析摘要；相册收藏、同步、后台传输、照片库 2.0 等尚未移植 |
 
 ## 已知限制
 
@@ -285,13 +291,14 @@ BetterOneDrive/
 - 回收站、分享、版本历史等能力取决于当前网页接口；接口变化时会显示错误。
 - 文件夹同步采用保守策略，不自动传播删除操作；双向同步冲突可保留副本。
 - Office 预览依赖 WebView2 中的 OneDrive 官方页面；若会话过期需要在该窗口重新登录。
-- 内置压缩包预览仅支持 ZIP；RAR/7Z/TAR 请下载后使用本地解压软件。
+- 内置压缩包列表与解压支持 ZIP / RAR / 7Z / TAR 等常见格式；个别加密、分卷或使用不支持算法的压缩包可能打不开。
 - 图片内嵌预览使用 Avalonia/Skia 原生解码，HEIC、HEIF、AVIF 等格式是否可看取决于底层解码支持；无法解码时会提示在 OneDrive 中打开或下载后查看。
 - 照片库的扫描、元数据与缩略图依赖同一 OneDrive 网页接口；接口变化或未返回 EXIF / 尺寸时会明确显示错误或“接口未提供”。HEIC / TIFF 等本机解不了的格式在照片查看器中回退为 OneDrive 最大缩略图，并标明不是原图。
-- 照片扫描只收录当前账号 `/drive/root` 下的受支持图片；视频、回收站和共享项不会出现在照片库。收藏与相簿只在本机保存，不会跨设备同步。
-- 当前只发布 Windows x64；macOS 与 Android 尚未编译发布。
-- 1.0.8 的 Android 基础版已构建出 APK，并在已授权 Android 设备（K118）上完成安装、启动与 WebView 登录页显示的冒烟测试；登录后的上传 / 下载 / 新建 / 删除 / 照片缩略图等交互尚未实测，且仅覆盖上述基础文件管理功能。macOS 为基础版：OAuth PKCE + Graph API，需自行在 Entra 注册公共客户端并填写应用 ID；提供 osx-arm64 与 osx-x64 两个版本、未签名未公证，本机无 Mac / Xcode，未在 macOS 实机验证，照片库 / 同步 / 多账号 / 分享 / 版本历史 / 液态玻璃等未包含。“资源管理器云状态图标”已提供可选 Shell 扩展与注册 / 注销脚本，但默认未启用、本机未在资源管理器界面实测；未单独提供“拖到托盘”上传，替代为托盘菜单上传与置顶上传投放窗。
+- 照片库 2.0 扫描当前账号 `/drive/root` 下受支持的图片与视频；回收站与共享项不会出现在照片库。视频缩略图、时长与是否可在线播放取决于 OneDrive 缩略图 / 视频 facet 与 Edge 的解码能力；无法在线播放的格式会在播放器内提示，可从窗口菜单转到 OneDrive 网页。回忆视图只包含图片（不含视频）；相似照片只比对可读取缩略图且画面并非过于单一的照片，采用近似感知哈希分组，属于“发现”而非内容识别，且不提供删除或清理。收藏、相簿、回忆与相似指纹只在本机保存，不会跨设备同步。
+- 当前正式版 1.0.9 已发布 Windows x64、Android 通用 APK 与 macOS arm64/x64；Windows 包含照片库 2.0，Android 包含 1.0.9 手机版登录优化，macOS 仍为文件管理基础版且不包含照片库 2.0。
+- Android 基础版（1.0.9）：1.0.9beta1 已在已授权 Android 设备（K118）上完成安装、启动与 WebView 登录页显示的冒烟测试（页面为 Microsoft 账号登录页）；正式版 1.0.9 APK 由同一代码线构建（版本号推进到 1.0.9、versionCode 4，加入 Core 照片库模型更新），本轮未重新在真机上安装验证，登录后的上传 / 下载 / 新建 / 删除 / 照片缩略图等交互尚未实测，且仅覆盖上述基础文件管理功能。macOS 为基础版：OAuth PKCE + Graph API，需自行在 Entra 注册公共客户端并填写应用 ID；提供 osx-arm64 与 osx-x64 两个版本、未签名未公证，本机无 Mac / Xcode，未在 macOS 实机验证，照片库 / 同步 / 多账号 / 分享 / 版本历史 / 液态玻璃等未包含。“资源管理器云状态图标”已提供可选 Shell 扩展与注册 / 注销脚本，但默认未启用、本机未在资源管理器界面实测；未单独提供“拖到托盘”上传，替代为托盘菜单上传与置顶上传投放窗。
 - 1.0.8 新增的窗口与命令仅完成 Release 构建、单元测试与启动冒烟；真实账号下的端到端交互、截图覆盖层、剪贴板读取与全局快捷键需在本机实际复核。
+- 1.0.9 的照片库 2.0 完成了 Release 构建、154 项 Core 单元测试、进程内 ViewModel 冒烟与隔离数据目录启动冒烟；真实 Microsoft 账号下的端到端交互（视频在线播放与上一段 / 下一段、相似分析全流程、回忆卡片点击、幻灯片自动切换）需在本机实际复核。
 - 未做代码签名，Windows SmartScreen 可能提示未知发布者。
 - 自动更新依赖用户配置 HTTPS 更新清单；正式版发布到 GitHub Releases。
 - `session.web` 与 WebView2 Profile 等同于登录凭据，请勿共享。
@@ -302,9 +309,22 @@ BetterOneDrive 是第三方客户端，**不隶属于 Microsoft**，也未获得
 
 ## 版本
 
-当前版本：`1.0.8`（正式版，已发布到 [GitHub Releases v1.0.8](https://github.com/JudeKwong/BetterOneDrive/releases/tag/v1.0.8)）。本地 `releases/1.0.8/` 只保留 Windows x64 最小产物、第三方声明与许可证；其余平台资产在 GitHub Release。完整版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前正式版本：`1.0.9`（已发布到 [GitHub Releases v1.0.9](https://github.com/JudeKwong/BetterOneDrive/releases/tag/v1.0.9)）。本地 `releases/1.0.9/` 只保留 Windows x64 最小产物、第三方声明与许可证；Android / macOS 资产在 GitHub Release。`releases/1.0.9beta1/` 与 `releases/1.0.9beta2/` 保留此前的本地迭代记录，历史源码与资产说明见 [CHANGELOG.md](CHANGELOG.md)。
 
-1.0.8 汇总：
+1.0.9 汇总：
+
+- **新增**：照片库 2.0（视频进入图库并可流式播放、全部 / 仅照片 / 仅视频筛选、灯箱幻灯片、回忆、相似照片发现）；Android 手机版登录端点与 `localStorage` / `sessionStorage` 令牌桥。
+- **变更**：`PhotoMediaFilter` 设置；旧照片索引自动迁移，并在首次扫描时重新列出每一层目录以发现深层视频；`NativeMediaPreviewWindow` 修复视频切换停在旧画面；`DefaultAppPaths` 支持 `BETTERONEDRIVE_DATA_DIR` 隔离冒烟。
+- **验证**：Release 构建 0 警告 0 错误；Core 单元测试 154/154 通过；进程内 ViewModel 冒烟与隔离数据目录启动冒烟通过；Windows 单文件 ProductVersion `1.0.9`；Android versionCode 4 / versionName 1.0.9、包含 4 ABI、签名证书与 1.0.8 / 1.0.9beta1 一致；macOS 两个架构自包含发布并打包 `.app` 压缩包（未在 Mac 实机运行验证）。
+
+| 资产 | 平台 | 大小 | SHA-256 |
+| --- | --- | --- | --- |
+| `BetterOneDrive-1.0.9-windows-x64.exe` | Windows x64 单文件 | 52.84 MB（55,408,453 字节） | `3F21F4EE945A4F948ED894E9B9BACBB870E8CC73D926A61911E7E8D7F45F299E` |
+| `BetterOneDrive-1.0.9-android-universal.apk` | Android 通用 APK（4 ABI） | 25.06 MB（26,276,107 字节） | `7381A6C5EC97E8FC8B28B225091141883A7DF5B4022139E0B237CC983B021519` |
+| `BetterOneDrive-1.0.9-macos-arm64.zip` | macOS Apple Silicon | 43.93 MB（46,068,194 字节） | `B2C970D9542B5DBBB8774BCE377761809B2879A4756662D992EE426EA4FC7122` |
+| `BetterOneDrive-1.0.9-macos-x64.zip` | macOS Intel | 45.61 MB（47,827,523 字节） | `B63D6C7B965931986D82A2590D4C9F89A10C29D0D05E5E46196570CEC664F397` |
+
+1.0.8 汇总（历史版本）：
 
 - **新增**：断点续传与 SHA-1 校验、网络条件感知、同步历史与回滚、多账号会话切换；存储空间分析 / 重复文件清理 / 我的分享 / 通知中心；多标签页 / 双窗格 / 快速访问 / 批量重命名 / 高级筛选与保存搜索 / 压缩包列表与解压到 OneDrive / 本地 Office、Markdown、代码高亮预览 / 文本编辑保存；截图与剪贴板上传、全局快捷键、命令面板、上传投放窗、任务栏与托盘进度独立开关。
 - **验证**：Release 构建 0 警告 0 错误；146/146 单元测试通过；Windows x64 单文件 52.82 MB（SHA-256 `7F6A6A04185EB377D67667831AFF0B34874919E14E467A5650451D39B3A312A2`）；Android 通用 APK 25.02 MB（SHA-256 `4ED1CB46E578A8D041561D0473B640037A00EE15D49FA19EE6AB7B048639F081`）；macOS arm64 压缩包 42.7 MB（SHA-256 `B2EC510CD85E7D6CF87BF2421A2AF10346B69CB46251887683EDE6B0D3D4CED7`）、x64 压缩包 44.3 MB（SHA-256 `97D1C8BE413E32ED30B15E6D1E2CB3F8A9953A14947061E2175AE35DAEDE1940`）。Windows 单文件已做启动冒烟；Android 已完成真机安装启动冒烟，登录后交互未实测；macOS 未在实机运行验证。
@@ -313,8 +333,10 @@ BetterOneDrive 是第三方客户端，**不隶属于 Microsoft**，也未获得
 Android 构建（需要 .NET Android workload、Android API 34 平台与 JDK）：
 
 ```powershell
-dotnet build src\BetterOneDrive.Android\BetterOneDrive.Android.csproj -c Release -f net8.0-android34.0 -p:AndroidSdkDirectory=D:\Android
+dotnet publish src\BetterOneDrive.Android\BetterOneDrive.Android.csproj -c Release -f net8.0-android34.0 -p:AndroidSdkDirectory=D:\Android -p:AndroidPackageFormat=apk
 ```
+
+默认发布产出包含 4 个 ABI（arm64-v8a / armeabi-v7a / x86 / x86_64）的通用 APK，1.0.9 发布时命名为 `BetterOneDrive-1.0.9-android-universal.apk`。
 
 macOS 构建与交叉发布（产出的 `.app` 需在 Mac 上签名 / 公证后方可正常分发）：
 

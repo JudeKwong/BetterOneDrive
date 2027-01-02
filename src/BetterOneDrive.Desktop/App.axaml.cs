@@ -102,7 +102,7 @@ public partial class App : Application
             var photoStore = new PhotoLibraryStore(paths.PhotoIndexFile);
             var photoDiskCache = new PhotoThumbnailDiskCache(paths.PhotoThumbnailDirectory, oneDrive);
             var photoThumbnails = new PhotoThumbnailService(photoDiskCache);
-            var photoViewer = new PhotoViewerService(oneDrive, photoThumbnails, paths.PhotoViewerTempDirectory);
+            var photoViewer = new PhotoViewerService(oneDrive, photoThumbnails, paths.PhotoViewerTempDirectory, preview);
 
             var viewModel = new MainWindowViewModel(
                 settingsStore,

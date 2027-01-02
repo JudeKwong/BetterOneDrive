@@ -3,8 +3,8 @@ using BetterOneDrive.Core.Models;
 namespace BetterOneDrive.Core.Photos;
 
 /// <summary>
-/// Pure rules for deciding what counts as a photo and which timestamp is trustworthy.
-/// These rules deliberately do not inspect the local disk or any shared-with-me item.
+/// Pure rules for deciding which media the photo library indexes and which timestamp is
+/// trustworthy. These rules deliberately do not inspect the local disk or any shared-with-me item.
 /// </summary>
 public static class PhotoImageRules
 {
@@ -14,20 +14,30 @@ public static class PhotoImageRules
     };
 
     /// <summary>
-    /// MIME image/* wins; video/* is rejected even if the extension looks like an image;
-    /// otherwise the explicitly supported image extension list is the fallback.
+    /// Unambiguous video container extensions used only when MIME is missing or generic.
+    /// .ts / .mts are deliberately absent because they are also common TypeScript source files.
     /// </summary>
-    public static bool IsImage(DriveItem item)
+    public static readonly IReadOnlySet<string> VideoExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".wmv", ".3gp", ".mpg", ".mpeg", ".flv"
+    };
+
+    /// <summary>
+    /// MIME wins: image/* is an image, video/* is a video, even when the file extension says
+    /// otherwise. When the MIME type is missing or generic, the explicit extension lists are the
+    /// fallback. Shared shortcuts, folders and other files return null.
+    /// </summary>
+    public static PhotoMediaKind? Classify(DriveItem item)
     {
         if (item.RemoteItem is not null)
         {
-            return false;
+            return null;
         }
 
         var effective = item.Effective;
         if (effective.IsFolder)
         {
-            return false;
+            return null;
         }
 
         var mime = effective.MimeType?.Trim();
@@ -35,17 +45,31 @@ public static class PhotoImageRules
         {
             if (mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             {
-                return true;
+                return PhotoMediaKind.Image;
             }
 
             if (mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
             {
-                return false;
+                return PhotoMediaKind.Video;
             }
         }
 
-        return ImageExtensions.Contains(Path.GetExtension(effective.Name));
+        var extension = Path.GetExtension(effective.Name);
+        if (ImageExtensions.Contains(extension))
+        {
+            return PhotoMediaKind.Image;
+        }
+
+        return VideoExtensions.Contains(extension) ? PhotoMediaKind.Video : null;
     }
+
+    /// <summary>True only for images; video/* is rejected even if the extension looks like an image.</summary>
+    public static bool IsImage(DriveItem item) => Classify(item) == PhotoMediaKind.Image;
+
+    /// <summary>True only for videos; image/* is rejected even if the extension looks like a video.</summary>
+    public static bool IsVideo(DriveItem item) => Classify(item) == PhotoMediaKind.Video;
+
+    public static bool IsSupportedMedia(DriveItem item) => Classify(item) is not null;
 
     public static bool IsShareShortcut(DriveItem item) => item.RemoteItem is not null;
 
